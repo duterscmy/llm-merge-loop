@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 import torch
@@ -61,20 +63,27 @@ def main():
     wiki_rows = load_dataset("parquet", data_files=hf_hub_url(repo, files[0], repo_type="dataset",
                              revision=revision), split="train", streaming=True)
     c4_blocks, rejected_c4 = pack(c4, tokenizer, args.steps, args.length, excluded)
-    wiki_blocks, rejected_wiki = pack(wiki_rows, tokenizer, args.steps // 5, args.length, excluded)
+    # Pack a full wiki-only stream; the mixed stream uses its first steps // 5 blocks.
+    wiki_only, rejected_wiki = pack(wiki_rows, tokenizer, args.steps, args.length, excluded)
+    wiki_blocks = wiki_only[:args.steps // 5]
     dev, _ = pack(wiki["validation"], tokenizer, 64, args.length, set())
     mixed = c4_blocks.clone()
     mixed[4::5] = wiki_blocks
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, blocks in (("c4", c4_blocks), ("mixed", mixed), ("dev", dev)):
+    for name, blocks in (("c4", c4_blocks), ("mixed", mixed), ("wiki", wiki_only), ("dev", dev)):
         torch.save(blocks, args.output / f"{name}.pt")
     manifest = {"seed": 10, "steps": args.steps, "length": args.length,
                 "wiki_repository": repo, "wiki_revision": revision,
                 "wiki_license_dataset_card": ["CC BY-SA 4.0", "GFDL 1.3"],
-                "wiki_shard": files[0], "wiki_tokens": wiki_blocks.numel(),
+                "wiki_shard": files[0], "wiki_tokens": wiki_blocks.numel(), "wiki_only_tokens": wiki_only.numel(),
                 "rejected_documents": {"c4": rejected_c4, "wiki": rejected_wiki},
                 "overlap_filter": "exact normalized 12-word matches within WikiText-2 dev/test rows"}
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    # The abandoned streaming readers leave worker threads that abort interpreter
+    # finalization (PyGILState_Release) on Python 3.12; all outputs are on disk.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ mapping="$merge_root/Qwen3-8B-Base_concat_merge_bi_info.json"
 results="$root/results/qwen3-come-pilot"
 packed="$results/packed"
 steps=2000
-mode="${1:?Use prepare, loop-c4, loop-mixed, or merge-mixed}"
+mode="${1:?Use prepare, adapters-free, loop-c4, loop-mixed, loop-wiki, merge-mixed, loop-gate, loop-gate-step, or loop-gate-lora}"
 
 eval_ppl() {
     local output="$1"
@@ -43,10 +43,23 @@ if [[ "$mode" == prepare ]]; then
     exit
 fi
 
+if [[ "$mode" == adapters-free ]]; then
+    # Training-free: fixed gates and SVD-initialised per-pass LoRA on the looped schedule.
+    python -m experiments.eval_loop_adapters --base-model "$base" --merged-model "$merged" \
+        --merge-info "$mapping" --output "$results/${2:-adapters-free}.json" "${@:3}"
+    exit
+fi
+
 extra=()
 case "$mode" in
+    loop-gate) dataset=c4; variant=merge_aware; extra+=(--loop-gate-init 1 0) ;;
+    loop-gate-step) dataset=c4; variant=merge_aware; extra+=(--loop-gate-init 1 0 --loop-step-embedding) ;;
+    loop-gate-lora) dataset=c4; variant=merge_aware
+        read -r -a lora_gate <<< "${LORA_GATE_INIT:-1 1}"
+        extra+=(--loop-gate-init "${lora_gate[@]}" --loop-lora-rank "${LORA_RANK:-64}") ;;
     loop-c4) dataset=c4; variant=merge_aware ;;
     loop-mixed) dataset=mixed; variant=merge_aware ;;
+    loop-wiki) dataset=wiki; variant=merge_aware ;;
     merge-mixed) dataset=mixed; variant=merged; extra+=(--no-loop) ;;
     *) echo "Unknown mode: $mode" >&2; exit 2 ;;
 esac

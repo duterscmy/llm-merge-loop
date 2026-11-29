@@ -20,7 +20,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
 
 from experiments.distill_come_loop import merged_groups
-from loop import build_merge_aware_plan, final_merge_mapping, temporary_execution_plan
+from loop import (LoopAdapters, adapter_layers, build_merge_aware_plan, final_merge_mapping,
+                  temporary_execution_plan)
 
 
 def args_parser():
@@ -53,6 +54,14 @@ def args_parser():
     p.add_argument("--eval-every-steps", type=int, default=0)
     p.add_argument("--patience", type=int, default=0)
     p.add_argument("--min-relative-improvement", type=float, default=0.001)
+    # Per-pass loop adapters (loop/adapters.py). Any of the three enables them.
+    p.add_argument("--loop-gate-init", type=float, nargs="+",
+                   help="Per-pass residual gate initial values, e.g. 1 0 starts at the merged model")
+    p.add_argument("--loop-step-embedding", action="store_true")
+    p.add_argument("--loop-lora-rank", type=int, default=0)
+    p.add_argument("--loop-lora-init", choices=["svd", "zero"], default="svd")
+    p.add_argument("--gate-learning-rate", type=float, default=1e-3)
+    p.add_argument("--lora-learning-rate", type=float, default=1e-4)
     return p.parse_args()
 
 
@@ -303,8 +312,22 @@ def main():
     modules = {g["physical_index"]: physical[g["physical_index"]] for g in groups}
     for module in modules.values():
         module.requires_grad_(True)
-    params = [p for p in student.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=args.learning_rate, weight_decay=args.weight_decay)
+    param_groups = [{"params": [p for p in student.parameters() if p.requires_grad]}]
+    adapters = None
+    if args.loop_gate_init or args.loop_step_embedding or args.loop_lora_rank:
+        # With --no-loop the adapters wrap the single execution of each merged layer.
+        adapters = LoopAdapters(student, mapping, args.loop_gate_init, args.loop_step_embedding,
+                                args.loop_lora_rank, single_pass=args.no_loop).to(device)
+        if args.loop_lora_rank and args.loop_lora_init == "svd":
+            adapters.load_svd(adapters.svd_residuals(student, teacher))
+        student.loop_adapters = adapters
+        modules["adapters"] = adapters
+        groups_by_name = adapters.parameter_groups()
+        param_groups += [{"params": groups_by_name["gate_step"], "lr": args.gate_learning_rate},
+                         {"params": groups_by_name["lora"], "lr": args.lora_learning_rate}]
+        param_groups = [group for group in param_groups if group["params"]]
+    params = [p for group in param_groups for p in group["params"]]
+    optimizer = torch.optim.AdamW(param_groups, lr=args.learning_rate, weight_decay=args.weight_decay)
     scheduler = get_cosine_schedule_with_warmup(optimizer, args.warmup_steps, args.max_steps)
 
     checkpoint_dir = run_dir / "state"
@@ -339,7 +362,8 @@ def main():
     start = time.monotonic()
     last_eval = start
     stop_reason = "budget"
-    with temporary_execution_plan(student, plan):
+    logical = adapter_layers(student, mapping, adapters) if adapters is not None else None
+    with temporary_execution_plan(student, plan, logical):
         ddp = DDP(student, device_ids=[local_rank], broadcast_buffers=False,
                   gradient_as_bucket_view=True, find_unused_parameters=False)
         metrics = evaluate(teacher, student, dev, groups, args.temperature, rank, world, device)

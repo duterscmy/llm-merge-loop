@@ -9,12 +9,14 @@ from torch import nn
 
 
 @contextmanager
-def temporary_execution_plan(model, plan: Sequence[int]) -> Iterator[None]:
+def temporary_execution_plan(model, plan: Sequence[int],
+                             layers: Sequence[nn.Module] | None = None) -> Iterator[None]:
     """Run physical layers according to ``plan`` and restore the model afterwards.
 
     Repeated indices refer to the exact same module object. KV caching is disabled
     because a shared attention module has one physical ``layer_idx`` but can occupy
-    multiple logical depths.
+    multiple logical depths. ``layers`` overrides the logical modules (same length
+    as ``plan``), e.g. to route repeated layers through per-pass adapters.
     """
     if not hasattr(model, "model") or not hasattr(model.model, "layers"):
         raise TypeError("Expected a decoder model exposing model.layers")
@@ -28,7 +30,10 @@ def temporary_execution_plan(model, plan: Sequence[int]) -> Iterator[None]:
 
     old_num_hidden_layers = model.config.num_hidden_layers
     old_use_cache = model.config.use_cache
-    logical_layers = nn.ModuleList([physical_layers[index] for index in plan])
+    if layers is not None and len(layers) != len(plan):
+        raise ValueError("Logical layer override must match the execution plan length")
+    logical_layers = nn.ModuleList(layers if layers is not None
+                                   else [physical_layers[index] for index in plan])
 
     model.model.layers = logical_layers
     model.config.num_hidden_layers = len(plan)

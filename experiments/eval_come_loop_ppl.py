@@ -16,6 +16,8 @@ from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from loop import (
+    LoopAdapters,
+    adapter_layers,
     build_merge_aware_plan,
     build_random_control_plan,
     build_uniform_control_plan,
@@ -123,6 +125,14 @@ def load_model(path: str, trainer_state: str | None = None, mapping=None):
         for group in merged_groups(mapping):
             index = group["physical_index"]
             model.model.layers[index].load_state_dict(state["trainable"][str(index)], strict=True)
+        if "adapters" in state["trainable"]:
+            saved = state["args"]
+            adapters = LoopAdapters(model, mapping, saved["loop_gate_init"],
+                                    saved["loop_step_embedding"], saved["loop_lora_rank"],
+                                    single_pass=saved.get("no_loop", False))
+            adapters.single_pass = saved.get("no_loop", False)
+            adapters.load_state_dict(state["trainable"]["adapters"], strict=True)
+            model.loop_adapters = adapters.to(model.device)
         model._trainer_state_metadata = {
             "path": trainer_state,
             "step": state["step"],
@@ -189,7 +199,11 @@ def main() -> None:
         for name in merged_variants:
             plan = plans[name]
             print(f"=== variant={name} plan={plan} ===", flush=True)
-            with temporary_execution_plan(model, plan):
+            adapters = getattr(model, "loop_adapters", None)
+            logical = (adapter_layers(model, mapping, adapters)
+                       if adapters is not None
+                       and name == ("merged" if adapters.single_pass else "merge_aware") else None)
+            with temporary_execution_plan(model, plan, logical):
                 parameters_with_plan = parameter_count(model)
                 if parameters_with_plan != physical_parameters:
                     raise AssertionError("Logical looping changed the physical parameter count")
@@ -204,6 +218,7 @@ def main() -> None:
                 "parameters": physical_parameters,
                 "execution_plan": plan,
                 "trainer_state": getattr(model, "_trainer_state_metadata", None),
+                "loop_adapters": logical is not None,
                 **ppls,
             }
 

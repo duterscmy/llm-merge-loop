@@ -17,6 +17,7 @@
 
 - [完整历史结果](results/COMPLETE_EXPERIMENT_RESULTS.md)，含每项 Commonsense、随机/均匀 Loop、Mistral 和收敛分析。
 - [组末端曲线数据](results/distillation-convergence/endpoint-10k.json) · [逐次曲线数据](results/distillation-convergence/aggressive-10k.json)。
+- [Qwen3 合并 + Loop 实验总结](results/QWEN3_MERGE_LOOP_SUMMARY.md)，含方法名词解释、每组对比和结论。
 - [Qwen 迁移 TODO](TODO.md)。
 
 Arrhenius 的 Qwen 作业 `5782869` 已取消。Qwen3-8B-Base 下载、36→35 单次试合并和 Dense 前向均已完成。取消时正在重载 merged checkpoint，Loop 前向、36→33 合并及恢复训练均待验证。单次试合并的映射在 `results/qwen3-paused/`。
