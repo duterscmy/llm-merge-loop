@@ -1,0 +1,111 @@
+{
+  "slurm_job_id": "42178262",
+  "datasets": [
+    "wiki2"
+  ],
+  "sequence_length": 2048,
+  "samples": {
+    "wiki2": 146
+  },
+  "seed": 10,
+  "merge_mapping": [
+    0,
+    [
+      1,
+      2
+    ],
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    [
+      16,
+      17
+    ],
+    18,
+    19,
+    [
+      20,
+      21
+    ],
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "variants": {
+    "merge_aware": {
+      "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors/best-constructed/model",
+      "physical_layers": 33,
+      "logical_executions": 36,
+      "parameters": 7611920640,
+      "execution_plan": [
+        0,
+        1,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        15,
+        16,
+        17,
+        18,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "trainer_state": {
+        "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors/distill/best.gate.lr5e-5/state/best.pt",
+        "step": 1200,
+        "best": {
+          "ppl": 11.091777794556513,
+          "step": 1200
+        }
+      },
+      "loop_adapters": true,
+      "wiki2_ppl": 7.588608816734603
+    }
+  }
+}

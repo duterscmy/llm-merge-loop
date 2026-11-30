@@ -1,0 +1,33 @@
+{
+  "name": "second@greedy-next",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors-r6/best-constructed/model",
+  "info": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors-r6/best-constructed/merge_info.json",
+  "ranking": [
+    "second@greedy-next",
+    "first@greedy-prev",
+    "second@bi-next",
+    "first@bi-prev",
+    "second@greedy-prev",
+    "first@bi-next",
+    "first@xmerge-prev",
+    "first@greedy-next",
+    "second@bi-prev",
+    "second@xmerge-next",
+    "second@xmerge-prev",
+    "first@xmerge-next"
+  ],
+  "gates": [
+    0.3,
+    0.7,
+    0.6,
+    0.3,
+    0.3,
+    0.7,
+    0.4,
+    0.5,
+    0.4,
+    0.5,
+    0.7,
+    0.3
+  ]
+}

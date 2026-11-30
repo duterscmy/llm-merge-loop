@@ -1,0 +1,19 @@
+{
+  "name": "first@come-bi-wiki",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-smoke/best-constructed/model",
+  "info": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-smoke/best-constructed/merge_info.json",
+  "ranking": [
+    "first@come-bi-wiki",
+    "second@come-bi-wiki",
+    "come-bi-wiki",
+    "mean@come-bi-wiki"
+  ],
+  "gates": [
+    0.45,
+    0.45,
+    0.45,
+    0.45,
+    0.45,
+    0.45
+  ]
+}

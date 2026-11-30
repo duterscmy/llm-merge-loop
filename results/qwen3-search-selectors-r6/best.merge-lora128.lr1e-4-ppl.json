@@ -1,0 +1,111 @@
+{
+  "slurm_job_id": "42188735",
+  "datasets": [
+    "wiki2"
+  ],
+  "sequence_length": 2048,
+  "samples": {
+    "wiki2": 146
+  },
+  "seed": 10,
+  "merge_mapping": [
+    0,
+    1,
+    [
+      2,
+      3
+    ],
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    [
+      10,
+      11
+    ],
+    12,
+    13,
+    [
+      14,
+      15
+    ],
+    16,
+    [
+      17,
+      18
+    ],
+    19,
+    20,
+    [
+      21,
+      22
+    ],
+    23,
+    24,
+    25,
+    [
+      26,
+      27
+    ],
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "variants": {
+    "merged": {
+      "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors-r6/best-constructed/model",
+      "physical_layers": 30,
+      "logical_executions": 30,
+      "parameters": 7091277312,
+      "execution_plan": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "trainer_state": {
+        "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors-r6/distill/best.merge-lora128.lr1e-4/state/best.pt",
+        "step": 1600,
+        "best": {
+          "ppl": 12.523739813894393,
+          "step": 1600
+        }
+      },
+      "loop_adapters": true,
+      "wiki2_ppl": 9.219973169511327
+    }
+  }
+}

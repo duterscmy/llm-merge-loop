@@ -26,12 +26,20 @@ Best candidate by validation gated-loop PPL: second@greedy-next.
 | Run | Test PPL | Best dev PPL | Step of best | Stop reason | Extra parameters |
 |---|---:|---:|---:|---|---:|
 | best.gate-lora64 | 9.13 | 12.50 | 1200 | dev_ppl_plateau | 7,091,301,888 total |
+| best.gate-lora64.lr1e-4 | 9.20 | 12.44 | 2000 | budget | 7,091,301,888 total |
 | best.gate | 9.76 | 13.27 | 2000 | dev_ppl_plateau | 7,033,105,920 total |
 | best.gate-step | 9.31 | 12.70 | 1200 | dev_ppl_plateau | 7,033,155,072 total |
+| best.gate.lr1e-4 | 9.21 | 12.50 | 1800 | budget | 7,033,105,920 total |
+| best.gate.lr2e-5 | 9.35 | 12.80 | 1200 | dev_ppl_plateau | 7,033,105,920 total |
+| best.gate.lr5e-5 | 9.13 | 12.50 | 1200 | dev_ppl_plateau | 7,033,105,920 total |
 | best.gate10 | 9.84 | 13.31 | 2000 | budget | 7,033,105,920 total |
 | best.loop | 14.43 | 18.74 | 1800 | budget | 7,033,056,768 total |
 | best.merge-gate | 9.92 | 13.44 | 1800 | budget | 7,033,081,344 total |
 | best.merge-lora128 | 9.15 | 12.50 | 1800 | dev_ppl_plateau | 7,091,277,312 total |
+| best.merge-lora128.lr1e-4 | 9.22 | 12.52 | 1600 | budget | 7,091,277,312 total |
 | best.merge | 10.18 | 13.87 | 1400 | dev_ppl_plateau | 7,033,056,768 total |
+| best.merge.lr1e-4 | 9.22 | 12.54 | 1800 | budget | 7,033,056,768 total |
+| best.merge.lr2e-5 | 9.40 | 12.91 | 1600 | dev_ppl_plateau | 7,033,056,768 total |
+| best.merge.lr5e-5 | 9.16 | 12.56 | 1200 | dev_ppl_plateau | 7,033,056,768 total |
 
 `baseline.*` uses the original CoMe merge (BI, WikiText-2 calibration); `best.*` uses the best candidate above. `merge` = no loop, `merge-gate` / `merge-lora128` = no loop but with a trainable gate (plus rank-128 LoRA) on the single pass, `loop` = plain loop, `gate10` = gates initialised at (1,0), `gate` = gates initialised at the validation-selected values, `gate-step` adds step embeddings, `gate-lora64` adds zero-initialised rank-64 per-pass LoRA.

@@ -32,10 +32,22 @@ Best candidate by validation gated-loop PPL: first@greedy-prev.
 | Run | Test PPL | Best dev PPL | Step of best | Stop reason | Extra parameters |
 |---|---:|---:|---:|---|---:|
 | best.gate-lora64 | 7.59 | 11.14 | 1200 | dev_ppl_plateau | 7,641,018,624 total |
+| best.gate-lora64.long | 7.58 | 11.02 | 2000 | dev_ppl_plateau | 7,641,018,624 total |
 | best.gate | 7.81 | 11.26 | 2000 | dev_ppl_plateau | 7,611,920,640 total |
 | best.gate-step | 7.64 | 11.09 | 1200 | dev_ppl_plateau | 7,611,945,216 total |
+| best.gate.long | 7.58 | 11.02 | 2000 | dev_ppl_plateau | 7,611,920,640 total |
+| best.gate.lr1e-4 | 7.59 | 11.00 | 1200 | dev_ppl_plateau | 7,611,920,640 total |
+| best.gate.lr2e-5 | 7.68 | 11.21 | 1800 | dev_ppl_plateau | 7,611,920,640 total |
+| best.gate.lr5e-5 | 7.59 | 11.09 | 1200 | dev_ppl_plateau | 7,611,920,640 total |
 | best.gate10 | 7.79 | 11.25 | 1600 | budget | 7,611,920,640 total |
 | best.loop | 8.58 | 11.73 | 1600 | dev_ppl_plateau | 7,611,896,064 total |
+| best.merge-gate | 7.80 | 11.29 | 1800 | budget | 7,611,908,352 total |
+| best.merge-lora128 | 7.62 | 11.12 | 600 | dev_ppl_plateau | 7,641,006,336 total |
+| best.merge-lora128.long | 7.63 | 11.01 | 500 | dev_ppl_plateau | 7,641,006,336 total |
 | best.merge | 7.85 | 11.40 | 1000 | dev_ppl_plateau | 7,611,896,064 total |
+| best.merge.long | 7.59 | 11.04 | 2000 | dev_ppl_plateau | 7,611,896,064 total |
+| best.merge.lr1e-4 | 7.60 | 10.89 | 1200 | dev_ppl_plateau | 7,611,896,064 total |
+| best.merge.lr2e-5 | 7.66 | 11.23 | 1200 | dev_ppl_plateau | 7,611,896,064 total |
+| best.merge.lr5e-5 | 7.60 | 11.08 | 1200 | dev_ppl_plateau | 7,611,896,064 total |
 
 `baseline.*` uses the original CoMe merge (BI, WikiText-2 calibration); `best.*` uses the best candidate above. `merge` = no loop, `merge-gate` / `merge-lora128` = no loop but with a trainable gate (plus rank-128 LoRA) on the single pass, `loop` = plain loop, `gate10` = gates initialised at (1,0), `gate` = gates initialised at the validation-selected values, `gate-step` adds step embeddings, `gate-lora64` adds zero-initialised rank-64 per-pass LoRA.

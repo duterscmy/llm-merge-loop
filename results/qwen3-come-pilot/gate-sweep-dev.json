@@ -1,0 +1,231 @@
+{
+  "slurm_job_id": "42164318",
+  "samples": 128,
+  "split": "validation",
+  "merge_mapping": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    [
+      15,
+      16
+    ],
+    [
+      17,
+      18
+    ],
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    [
+      27,
+      28
+    ],
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "variants": {
+    "gate=1,0": {
+      "gate": [
+        1.0,
+        0.0
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 12.022205174934648,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.5,0.5": {
+      "gate": [
+        0.5,
+        0.5
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.468167976367702,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.9,0.1": {
+      "gate": [
+        0.9,
+        0.1
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.581417285615064,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.8,0.2": {
+      "gate": [
+        0.8,
+        0.2
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.42554971568562,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.7,0.3": {
+      "gate": [
+        0.7,
+        0.3
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.408126284800328,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.6,0.4": {
+      "gate": [
+        0.6,
+        0.4
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.424155080384857,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.4,0.6": {
+      "gate": [
+        0.4,
+        0.6
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.515864263868012,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.3,0.7": {
+      "gate": [
+        0.3,
+        0.7
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 11.550359326603585,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.4,0.4": {
+      "gate": [
+        0.4,
+        0.4
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 10.410703635984888,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.45,0.45": {
+      "gate": [
+        0.45,
+        0.45
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 10.881727005316666,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.55,0.55": {
+      "gate": [
+        0.55,
+        0.55
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 12.192164082100323,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.6,0.6": {
+      "gate": [
+        0.6,
+        0.6
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 13.101059561746156,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.5,0.4": {
+      "gate": [
+        0.5,
+        0.4
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 10.865798644651719,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.4,0.5": {
+      "gate": [
+        0.4,
+        0.5
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 10.892361479287594,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.6,0.5": {
+      "gate": [
+        0.6,
+        0.5
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 12.172088561089257,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.5,0.6": {
+      "gate": [
+        0.5,
+        0.6
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 12.23913290471068,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.7,0.5": {
+      "gate": [
+        0.7,
+        0.5
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 13.009421531024358,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    },
+    "gate=0.7,0.4": {
+      "gate": [
+        0.7,
+        0.4
+      ],
+      "lora_rank": 0,
+      "wiki2_ppl": 12.117236053583719,
+      "lora_parameters": 0,
+      "physical_parameters": 7611896064
+    }
+  }
+}

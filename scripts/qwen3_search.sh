@@ -4,7 +4,7 @@
 #   per-pass gates on WikiText-2 validation, 3. distil the baseline CoMe merge and the
 #   best candidate with gate / step-embedding / LoRA, 4. write results/<tag>/REPORT.md.
 # Every stage tolerates failures of individual items.
-# Usage: qwen3_search.sh [smoke|selectors [N]|controls <tag>|lr <tag>]. "selectors" skips the CoMe
+# Usage: qwen3_search.sh [smoke|selectors [N]|controls <tag>|lr <tag>|long <tag>]. "selectors" skips the CoMe
 # variants and instead searches merges built on layer pairs chosen by BI / XMerge / greedy-loss
 # selectors, removing N layers (default 3; N != 3 gets its own tag). "controls <tag>" reuses a
 # finished search and only adds the missing distillation runs.
@@ -25,7 +25,7 @@ elif [[ "${1:-}" == selectors ]]; then
     steps=2000; eval_every=200; limit=(); variants=(); nsamples=256
     # Deeper cuts have more merged layers to tune, so search fewer constructions.
     [[ "$remove" == 3 ]] || limit=(--construct first second --refine-top 4)
-elif [[ "${1:-}" == controls || "${1:-}" == lr ]]; then
+elif [[ "${1:-}" == controls || "${1:-}" == lr || "${1:-}" == long ]]; then
     tag="$2"; steps=2000; eval_every=200; limit=(); variants=(); nsamples=256
 else
     tag=qwen3-search; steps=2000; eval_every=200; limit=(); nsamples=256
@@ -61,7 +61,7 @@ for spec in "${variants[@]}"; do
 done
 
 echo "##### stage 2: training-free search"
-[[ "${1:-}" == controls || "${1:-}" == lr ]] || python -m experiments.search_merge_loop --base-model "$base" --candidates "${candidates[@]}" \
+[[ "${1:-}" == controls || "${1:-}" == lr || "${1:-}" == long ]] || python -m experiments.search_merge_loop --base-model "$base" --candidates "${candidates[@]}" \
     --output-dir "$results" --save-dir "$work" "${limit[@]}" || { echo "SEARCH FAILED"; failed=1; }
 
 echo "##### stage 3: distillation"
@@ -103,6 +103,25 @@ for k in sys.argv[2:]: v=v[k]
 print(" ".join(map(str,v)) if isinstance(v,list) else v)' "$@"; }
 baseline_gates=$(python -c 'import json,sys; v=json.load(open(sys.argv[1]))["come-bi-wiki"]["val"]["best_loop"]["gates"]
 print(" ".join(str(g) for pair in v for g in pair))' "$results/search.json") || baseline_gates="0.4 0.4"
+if [[ "${1:-}" == long ]]; then
+    # 5x the token budget at the learning rate the sweep preferred: does looping pay off
+    # once the merged layers have time to adapt?
+    packed="$root/results/qwen3-search/packed-10k"; steps=10000; eval_every=500
+    [[ -s "$packed/c4.pt" ]] || python -m experiments.prepare_qwen3_recovery --model "$base" \
+        --output "$packed" --steps "$steps" || { echo "PREPARE FAILED"; exit 1; }
+    model="$(read_json "$results/best.json" model)"; info="$(read_json "$results/best.json" info)"
+    gates="$(read_json "$results/best.json" gates)"; lr=5e-5
+    distill "best.merge.long" "$model" "$info" merged --no-loop --learning-rate "$lr"
+    # shellcheck disable=SC2086
+    distill "best.gate.long" "$model" "$info" merge_aware --loop-gate-init $gates --learning-rate "$lr"
+    distill "best.merge-lora128.long" "$model" "$info" merged --no-loop --loop-gate-init 1 \
+        --loop-lora-rank 128 --loop-lora-init zero --learning-rate "$lr"
+    # shellcheck disable=SC2086
+    distill "best.gate-lora64.long" "$model" "$info" merge_aware --loop-gate-init $gates \
+        --loop-lora-rank 64 --loop-lora-init zero --learning-rate "$lr"
+    python -m experiments.report_search --results "$results" || failed=1
+    echo "##### done failed=$failed"; exit "$failed"
+fi
 if [[ "${1:-}" == lr ]]; then
     # Learning-rate sweep on the best candidate: is the LoRA gain just a larger step size?
     model="$(read_json "$results/best.json" model)"; info="$(read_json "$results/best.json" info)"
@@ -112,6 +131,11 @@ if [[ "${1:-}" == lr ]]; then
         # shellcheck disable=SC2086
         distill "best.gate.lr$lr" "$model" "$info" merge_aware --loop-gate-init $gates --learning-rate "$lr"
     done
+    distill "best.merge-lora128.lr1e-4" "$model" "$info" merged --no-loop --loop-gate-init 1 \
+        --loop-lora-rank 128 --loop-lora-init zero --learning-rate 1e-4
+    # shellcheck disable=SC2086
+    distill "best.gate-lora64.lr1e-4" "$model" "$info" merge_aware --loop-gate-init $gates \
+        --loop-lora-rank 64 --loop-lora-init zero --learning-rate 1e-4
     python -m experiments.report_search --results "$results" || failed=1
     echo "##### done failed=$failed"; exit "$failed"
 fi
