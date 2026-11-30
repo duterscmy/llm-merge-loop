@@ -1,0 +1,89 @@
+{
+  "slurm_job_id": "42222913",
+  "variant": "base",
+  "model_path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/models/Qwen3-8B-Base",
+  "tasks": [
+    "arc_easy",
+    "arc_challenge",
+    "hellaswag",
+    "openbookqa",
+    "piqa",
+    "winogrande"
+  ],
+  "num_fewshot": 0,
+  "limit": null,
+  "seed": 10,
+  "physical_layers": 36,
+  "logical_executions": 36,
+  "parameters": 8190735360,
+  "execution_plan": null,
+  "loop_gates": null,
+  "loop_adapters": false,
+  "trainer_state": null,
+  "harness": {
+    "results": {
+      "arc_easy": {
+        "acc": 0.8202861952861953,
+        "acc_stderr": 0.007878465068489398,
+        "acc_norm": 0.8000841750841751,
+        "acc_norm_stderr": 0.008206531105458824
+      },
+      "arc_challenge": {
+        "acc": 0.5298634812286689,
+        "acc_stderr": 0.014585305840007116,
+        "acc_norm": 0.5665529010238908,
+        "acc_norm_stderr": 0.014481376224558896
+      },
+      "hellaswag": {
+        "acc": 0.5889265086636128,
+        "acc_stderr": 0.004910229643262805,
+        "acc_norm": 0.7865962955586536,
+        "acc_norm_stderr": 0.004088730085367659
+      },
+      "openbookqa": {
+        "acc": 0.324,
+        "acc_stderr": 0.020950557312477552,
+        "acc_norm": 0.42,
+        "acc_norm_stderr": 0.02209471322976179
+      },
+      "piqa": {
+        "acc": 0.7927094668117519,
+        "acc_stderr": 0.009457844699952301,
+        "acc_norm": 0.794341675734494,
+        "acc_norm_stderr": 0.00943022907610245
+      },
+      "winogrande": {
+        "acc": 0.7190213101815311,
+        "acc_stderr": 0.012632541095875824
+      }
+    },
+    "versions": {
+      "arc_easy": 0,
+      "arc_challenge": 0,
+      "hellaswag": 0,
+      "openbookqa": 0,
+      "piqa": 0,
+      "winogrande": 0
+    },
+    "n_samples": {
+      "arc_easy": 2376,
+      "arc_challenge": 1172,
+      "hellaswag": 10042,
+      "openbookqa": 500,
+      "piqa": 1838,
+      "winogrande": 1267
+    },
+    "config": {
+      "model": null,
+      "model_args": null,
+      "num_fewshot": 0,
+      "batch_size": 32,
+      "batch_sizes": [],
+      "device": "cuda",
+      "no_cache": true,
+      "limit": null,
+      "bootstrap_iters": 1000,
+      "description_dict": null
+    }
+  }
+}

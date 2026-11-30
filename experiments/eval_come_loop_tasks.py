@@ -13,6 +13,8 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from loop import (
+    LoopAdapters,
+    adapter_layers,
     build_merge_aware_plan,
     build_random_control_plan,
     build_uniform_control_plan,
@@ -33,6 +35,8 @@ def parse_args() -> argparse.Namespace:
         required=True,
         choices=["base", "merged", "merge_aware", "uniform", "random"],
     )
+    parser.add_argument("--loop-gates", type=float, nargs="+",
+                        help="Fixed per-pass gates for an untrained gated loop (merge_aware only)")
     parser.add_argument("--tasks", nargs="+", required=True)
     parser.add_argument("--num-fewshot", type=int, default=0)
     parser.add_argument("--batch-size", type=int, default=1)
@@ -56,6 +60,14 @@ def load_model(path: str, trainer_state: str | None = None, mapping=None):
         for group in merged_groups(mapping):
             index = group["physical_index"]
             model.model.layers[index].load_state_dict(state["trainable"][str(index)], strict=True)
+        if "adapters" in state["trainable"]:
+            saved = state["args"]
+            single = saved.get("no_loop", False)
+            adapters = LoopAdapters(model, mapping, saved["loop_gate_init"], saved["loop_step_embedding"],
+                                    saved["loop_lora_rank"], single_pass=single)
+            adapters.load_state_dict(state["trainable"]["adapters"], strict=True)
+            adapters.single_pass = single
+            model.loop_adapters = adapters.to(model.device)
         model._trainer_state_metadata = {
             "path": trainer_state,
             "step": state["step"],
@@ -126,7 +138,18 @@ def main() -> None:
         results = evaluate(model, tokenizer, args)
         logical_executions = physical_layers
     else:
-        with temporary_execution_plan(model, plan):
+        adapters = getattr(model, "loop_adapters", None)
+        if args.loop_gates:
+            if adapters is not None or args.variant != "merge_aware":
+                raise ValueError("--loop-gates is for an untrained merge_aware model")
+            adapters = LoopAdapters(model, mapping, args.loop_gates).to(model.device)
+            adapters.single_pass = False
+        logical = None
+        if adapters is not None:
+            if args.variant != ("merged" if adapters.single_pass else "merge_aware"):
+                raise ValueError("Variant does not match the schedule the adapters were trained with")
+            logical = adapter_layers(model, mapping, adapters)
+        with temporary_execution_plan(model, plan, logical):
             if parameter_count(model) != physical_parameters:
                 raise AssertionError("Loop schedule changed the physical parameter count")
             results = evaluate(model, tokenizer, args)
@@ -144,6 +167,8 @@ def main() -> None:
         "logical_executions": logical_executions,
         "parameters": physical_parameters,
         "execution_plan": plan,
+        "loop_gates": args.loop_gates,
+        "loop_adapters": getattr(model, "loop_adapters", None) is not None or bool(args.loop_gates),
         "trainer_state": getattr(model, "_trainer_state_metadata", None),
         "harness": results,
     }
