@@ -17,7 +17,6 @@
 
 - [完整历史结果](results/COMPLETE_EXPERIMENT_RESULTS.md)，含每项 Commonsense、随机/均匀 Loop、Mistral 和收敛分析。
 - [组末端曲线数据](results/distillation-convergence/endpoint-10k.json) · [逐次曲线数据](results/distillation-convergence/aggressive-10k.json)。
-- [Qwen3 合并 + Loop 实验总结](results/QWEN3_MERGE_LOOP_SUMMARY.md)，含方法名词解释、每组对比和结论。
 - [Qwen 迁移 TODO](TODO.md)。
 - [Qwen3-8B-Base 结果](results/QWEN3_EXPERIMENT_RESULTS.md)，含合并方法搜索、门控/LoRA loop、不 loop 对照、学习率扫描与长训。
 
