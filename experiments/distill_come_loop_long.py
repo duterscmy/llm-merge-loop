@@ -51,6 +51,9 @@ def args_parser():
     p.add_argument("--train-blocks-file", type=Path)
     p.add_argument("--dev-blocks-file", type=Path)
     p.add_argument("--no-loop", action="store_true")
+    p.add_argument("--shuffle-seed", type=int, help="Shuffle the fixed training blocks with this seed")
+    p.add_argument("--train-scope", choices=["merged", "neighbors", "all"], default="merged",
+                   help="Layers updated besides the merged ones: none, the layer on each side, or every layer")
     p.add_argument("--eval-every-steps", type=int, default=0)
     p.add_argument("--patience", type=int, default=0)
     p.add_argument("--min-relative-improvement", type=float, default=0.001)
@@ -189,8 +192,11 @@ def build_dev(tokenizer, args, rank, device):
 
 
 class FixedBlockStream:
-    def __init__(self, path, rank, world, length, steps):
+    def __init__(self, path, rank, world, length, steps, shuffle_seed=None):
         blocks = torch.load(path, map_location="cpu", weights_only=True)
+        if shuffle_seed is not None:  # a different block order per repeat
+            order = torch.randperm(len(blocks), generator=torch.Generator().manual_seed(shuffle_seed))
+            blocks = blocks[order]
         if blocks.ndim != 2 or blocks.shape[1] != length or len(blocks) < steps * world:
             raise ValueError("Insufficient fixed training blocks for requested token budget")
         self.blocks = blocks[rank::world]
@@ -295,7 +301,8 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.teacher_model, use_fast=True)
     dev = build_dev(tokenizer, args, rank, device)
     if args.train_blocks_file:
-        stream = FixedBlockStream(args.train_blocks_file, rank, world, args.sequence_length, args.max_steps)
+        stream = FixedBlockStream(args.train_blocks_file, rank, world, args.sequence_length, args.max_steps,
+                                  args.shuffle_seed)
     else:
         train_ds = load_dataset("allenai/c4", data_files={"train": args.train_files},
                                 split="train", streaming=True).shuffle(seed=args.seed, buffer_size=1)
@@ -310,6 +317,13 @@ def main():
     student.requires_grad_(False)
     physical = student.model.layers
     modules = {g["physical_index"]: physical[g["physical_index"]] for g in groups}
+    if args.train_scope == "neighbors":
+        for index in list(modules):
+            for other in (index - 1, index + 1):
+                if 0 <= other < len(physical):
+                    modules[other] = physical[other]
+    elif args.train_scope == "all":
+        modules = dict(enumerate(physical))
     for module in modules.values():
         module.requires_grad_(True)
     param_groups = [{"params": [p for p in student.parameters() if p.requires_grad]}]

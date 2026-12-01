@@ -122,9 +122,9 @@ def load_model(path: str, trainer_state: str | None = None, mapping=None):
     ).eval()
     if trainer_state:
         state = torch.load(trainer_state, map_location="cpu", weights_only=False)
-        for group in merged_groups(mapping):
-            index = group["physical_index"]
-            model.model.layers[index].load_state_dict(state["trainable"][str(index)], strict=True)
+        for key, weights in state["trainable"].items():
+            if key != "adapters":  # merged layers plus any extra layers the run trained
+                model.model.layers[int(key)].load_state_dict(weights, strict=True)
         if "adapters" in state["trainable"]:
             saved = state["args"]
             adapters = LoopAdapters(model, mapping, saved["loop_gate_init"],

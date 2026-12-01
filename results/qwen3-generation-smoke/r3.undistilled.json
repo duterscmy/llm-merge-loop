@@ -1,0 +1,107 @@
+{
+  "slurm_job_id": "42276511",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors/best-constructed/model",
+  "trainer_state": null,
+  "layers": 33,
+  "limit": 8,
+  "gsm8k": {
+    "accuracy": 0.5,
+    "samples": 8,
+    "records": [
+      {
+        "completion": " Janet's ducks lay 16 eggs per day. She eats 3 for breakfast, so she has 16 - 3 = 13 eggs left. She makes muffins for her friends with 4 eggs, so she has 13 - 4 = 9 eggs left. She sells the remainder at the farmers' market for $2 per egg, so she makes 9 * $2 = $18 every day at the farmers' market. The answer is $18.",
+        "prediction": 18.0,
+        "target": 18.0,
+        "correct": true
+      },
+      {
+        "completion": " The robe takes 2 + 2/2 = 3 bolts of fiber in total.\nThe answer is 3.",
+        "prediction": 3.0,
+        "target": 3.0,
+        "correct": true
+      },
+      {
+        "completion": " Josh bought the house for $80,000 and spent $50,000 in repairs, so the total cost was $80,000 + $50,000 = $130,000.  The value of the house increased by 150%, so the new value is $80,000 + ($80,000 * 1.5) = $160,000.  The profit is the new value minus the cost, so the profit is $160,000 - $130,000 = $30,000.  The answer is 30,000.",
+        "prediction": 30000.0,
+        "target": 70000.0,
+        "correct": false
+      },
+      {
+        "completion": " James runs 60 * 3 = 180 meters per sprint.  He runs 180 * 3 = 540 meters a week.  The answer is 540.",
+        "prediction": 540.0,
+        "target": 540.0,
+        "correct": true
+      },
+      {
+        "completion": " Wendi gives her chickens 15 cups of feed in the morning and 25 cups in the afternoon, for a total of 15 + 25 = 40 cups of feed. Since she has 20 chickens, she needs to give each chicken 40 / 20 = 2 cups of feed. Therefore, she needs to give her chickens 2 cups of feed in the final meal of the day.\nThe answer is 2.",
+        "prediction": 2.0,
+        "target": 20.0,
+        "correct": false
+      },
+      {
+        "completion": " The first 16 glasses cost 16 * $5 = $80.\nThe next 16 glasses cost 16 * $5 * 0.6 = $48.\nThe total cost is $80 + $48 = $128.\nThe answer is 128.",
+        "prediction": 128.0,
+        "target": 64.0,
+        "correct": false
+      },
+      {
+        "completion": " If Seattle has 20 sheep, then Charleston has 4 * 20 = 80 sheep. Toulouse has twice as many sheep as Charleston, so Toulouse has 2 * 80 = 160 sheep. Together, Toulouse, Charleston, and Seattle have 160 + 80 + 20 = 240 sheep. The answer is 240.",
+        "prediction": 240.0,
+        "target": 260.0,
+        "correct": false
+      },
+      {
+        "completion": " Normally, Carla can download 2 GB/minute, so it takes 200/2 = 100 minutes to download the file. 40% of the way through the download is 0.4 * 100 = 40 minutes. The restart takes 20 minutes, so the total time is 40 + 20 = 60 minutes. The download takes 100 minutes, so the total time is 100 + 60 = 160 minutes. The answer is 160 minutes.",
+        "prediction": 160.0,
+        "target": 160.0,
+        "correct": true
+      }
+    ]
+  },
+  "humaneval": {
+    "pass@1": 0.625,
+    "samples": 8,
+    "records": [
+      {
+        "task_id": "HumanEval/0",
+        "completion": "    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/1",
+        "completion": "    groups = []\n    current_group = \"\"\n    stack = []\n\n    for char in paren_string:\n        if char == \" \":\n            continue\n        if char == \"(\":\n            stack.append(char)\n        elif char == \")\":\n            if stack:\n                stack.pop()\n                if not stack:\n                    current_group += char\n                else:\n                    current_group += char\n            else:\n                current_group += char\n        else:\n            current_group += char\n\n    if stack:\n        raise ValueError(\"Unbalanced parentheses in the input string\")\n\n    return current_group.split(\")\")",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/2",
+        "completion": "    return number % 1\n\n",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/3",
+        "completion": "    balance = 0\n    for op in operations:\n        balance += op\n        if balance < 0:\n            return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/4",
+        "completion": "    return sum(abs(x - x_mean) for x in numbers) / len(numbers)",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/5",
+        "completion": "    if not numbers:\n        return []\n\n    result = [numbers[0]]\n    for number in numbers[1:]:\n        result.extend([delimeter, number])\n\n    return result",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/6",
+        "completion": "    return [max_depth(s) for s in paren_string.split()]\n\n",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/7",
+        "completion": "    return [string for string in strings if substring in string]\n\n",
+        "passed": true
+      }
+    ]
+  }
+}

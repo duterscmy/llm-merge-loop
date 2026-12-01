@@ -1,0 +1,124 @@
+{
+  "slurm_job_id": "42245360",
+  "variant": "merged",
+  "model_path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors-r9/best-constructed/model",
+  "tasks": [
+    "arc_easy",
+    "arc_challenge",
+    "hellaswag",
+    "openbookqa",
+    "piqa",
+    "winogrande"
+  ],
+  "num_fewshot": 0,
+  "limit": null,
+  "seed": 10,
+  "physical_layers": 27,
+  "logical_executions": 27,
+  "parameters": 6454217472,
+  "execution_plan": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26
+  ],
+  "loop_gates": null,
+  "loop_adapters": false,
+  "trainer_state": {
+    "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-data/r9.c4/state/best.pt",
+    "step": 2000,
+    "best": {
+      "ppl": 16.165159471579578,
+      "step": 2000
+    }
+  },
+  "harness": {
+    "results": {
+      "arc_easy": {
+        "acc": 0.7024410774410774,
+        "acc_stderr": 0.009381226721815406,
+        "acc_norm": 0.656986531986532,
+        "acc_norm_stderr": 0.00974096566648927
+      },
+      "arc_challenge": {
+        "acc": 0.3873720136518771,
+        "acc_stderr": 0.014235872487909897,
+        "acc_norm": 0.41638225255972694,
+        "acc_norm_stderr": 0.014405618279436053
+      },
+      "hellaswag": {
+        "acc": 0.4567815176259709,
+        "acc_stderr": 0.004971106265046564,
+        "acc_norm": 0.6148177653853814,
+        "acc_norm_stderr": 0.00485643795572001
+      },
+      "openbookqa": {
+        "acc": 0.256,
+        "acc_stderr": 0.019536923574747664,
+        "acc_norm": 0.352,
+        "acc_norm_stderr": 0.02138004238594605
+      },
+      "piqa": {
+        "acc": 0.7187159956474428,
+        "acc_stderr": 0.010490509832327499,
+        "acc_norm": 0.7149075081610446,
+        "acc_norm_stderr": 0.01053327058873911
+      },
+      "winogrande": {
+        "acc": 0.6353591160220995,
+        "acc_stderr": 0.01352774662242983
+      }
+    },
+    "versions": {
+      "arc_easy": 0,
+      "arc_challenge": 0,
+      "hellaswag": 0,
+      "openbookqa": 0,
+      "piqa": 0,
+      "winogrande": 0
+    },
+    "n_samples": {
+      "arc_easy": 2376,
+      "arc_challenge": 1172,
+      "hellaswag": 10042,
+      "openbookqa": 500,
+      "piqa": 1838,
+      "winogrande": 1267
+    },
+    "config": {
+      "model": null,
+      "model_args": null,
+      "num_fewshot": 0,
+      "batch_size": 32,
+      "batch_sizes": [],
+      "device": "cuda",
+      "no_cache": true,
+      "limit": null,
+      "bootstrap_iters": 1000,
+      "description_dict": null
+    }
+  }
+}

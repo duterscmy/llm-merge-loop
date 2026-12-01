@@ -1,0 +1,22 @@
+{
+  "name": "come",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/llama2-check/come/Llama-2-7b-hf_concat_merge_bi_29_worepeat",
+  "info": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/llama2-check/come/Llama-2-7b-hf_concat_merge_bi_info.json",
+  "ranking": [
+    "come",
+    "first@come",
+    "second@come",
+    "first@greedy-prev",
+    "second@greedy-prev",
+    "first@greedy-next",
+    "second@greedy-next"
+  ],
+  "gates": [
+    0.5,
+    0.5,
+    0.6,
+    0.6,
+    0.6,
+    0.6
+  ]
+}

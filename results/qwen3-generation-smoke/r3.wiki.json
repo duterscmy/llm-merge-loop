@@ -1,0 +1,107 @@
+{
+  "slurm_job_id": "42276511",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors/best-constructed/model",
+  "trainer_state": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-generation/r3.wiki/state/best.pt",
+  "layers": 33,
+  "limit": 8,
+  "gsm8k": {
+    "accuracy": 0.5,
+    "samples": 8,
+    "records": [
+      {
+        "completion": " Janet eats 3 eggs for breakfast and bakes 4 muffins for her friends, so she uses 3 + 4 = 7 eggs for these purposes. She has 16 - 7 = 9 eggs left for the farmers' market. She sells each egg for $2, so she makes 9 * $2 = $18 every day at the farmers' market.\nThe answer is $18.",
+        "prediction": 18.0,
+        "target": 18.0,
+        "correct": true
+      },
+      {
+        "completion": " The robe takes 2 + 2/2 = 3 bolts of blue fiber and white fiber. The answer is 3.",
+        "prediction": 3.0,
+        "target": 3.0,
+        "correct": true
+      },
+      {
+        "completion": " Josh bought the house for $80,000 and spent $50,000 in repairs, so the total cost was $80,000 + $50,000 = $130,000.  The value of the house increased by 150%, so the new value is $80,000 + ($80,000 * 1.5) = $160,000.  The profit is the new value minus the cost, so the profit is $160,000 - $130,000 = $30,000.  The answer is 30,000.",
+        "prediction": 30000.0,
+        "target": 70000.0,
+        "correct": false
+      },
+      {
+        "completion": " James runs 3 sprints 3 times a week, so he runs 3 * 3 = 9 sprints a week.  Since each sprint is 60 meters, he runs 9 * 60 = 540 meters a week.  The answer is 540.",
+        "prediction": 540.0,
+        "target": 540.0,
+        "correct": true
+      },
+      {
+        "completion": " Wendi feeds her chickens 3 cups of feed per chicken per day. 15 cups of feed in the morning and 25 cups of feed in the afternoon means she feeds her chickens a total of 15 + 25 = 40 cups of feed per day. Since she has 20 chickens, she needs to feed them a total of 40 cups of feed per day. Therefore, she needs to give her chickens 40 / 20 = 2 cups of feed in the final meal of the day. The answer is 2.",
+        "prediction": 2.0,
+        "target": 20.0,
+        "correct": false
+      },
+      {
+        "completion": " The first glass costs $5, and the second glass costs $5 * 0.6 = $3. Kylar wants to buy 16 glasses, so he needs to pay for 8 glasses at $5 each and 8 glasses at $3 each. The total cost is 8 * $5 + 8 * $3 = $40 + $24 = $64. The answer is $64.",
+        "prediction": 64.0,
+        "target": 64.0,
+        "correct": true
+      },
+      {
+        "completion": " If Seattle has 20 sheep, then Charleston has 4 * 20 = 80 sheep. Since Toulouse has twice as many sheep as Charleston, Toulouse has 2 * 80 = 160 sheep. Together, Toulouse, Charleston, and Seattle have 160 + 80 + 20 = 240 sheep. The answer is 240.",
+        "prediction": 240.0,
+        "target": 260.0,
+        "correct": false
+      },
+      {
+        "completion": " Normally, Carla can download 2 GB/minute, so it would take her 200 GB / 2 GB/minute = 100 minutes to download the file. However, 40% of the way through the download, Windows forces a restart, which takes 20 minutes. This means that Carla has to download 40% of the file again, which is 200 GB * 0.40 = 80 GB. The remaining 60% of the file is 200 GB * 0.60 = 120 GB. After the restart, Carla has to download the remaining 120 GB, which takes 120 GB / 2 GB/minute = 60 minutes. Therefore, the total time to download the file is 100 minutes + 20 minutes + 60 minutes = 180 minutes. The answer is 180 minutes.",
+        "prediction": 180.0,
+        "target": 160.0,
+        "correct": false
+      }
+    ]
+  },
+  "humaneval": {
+    "pass@1": 0.75,
+    "samples": 8,
+    "records": [
+      {
+        "task_id": "HumanEval/0",
+        "completion": "    numbers = sorted(numbers)\n    for i in range(len(numbers) - 1):\n        if abs(numbers[i] - numbers[i + 1]) < threshold:\n            return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/1",
+        "completion": "    groups = []\n    current_group = \"\"\n    stack = []\n\n    for char in paren_string:\n        if char == \" \":\n            continue\n        if char == \"(\":\n            stack.append(char)\n        elif char == \")\":\n            if stack:\n                stack.pop()\n                if not stack:\n                    current_group += char\n                else:\n                    current_group += char\n            else:\n                current_group += char\n        else:\n            current_group += char\n\n    if stack:\n        raise ValueError(\"Unbalanced parentheses in the input string\")\n\n    return current_group.split(\")(\")\n\n",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/2",
+        "completion": "    return number % 1\n\n",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/3",
+        "completion": "    balance = 0\n    for op in operations:\n        balance += op\n        if balance < 0:\n            return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/4",
+        "completion": "    mean = sum(numbers) / len(numbers)\n    return sum(abs(x - mean) for x in numbers) / len(numbers)",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/5",
+        "completion": "    if not numbers:\n        return []\n\n    result = [numbers[0]]\n    for number in numbers[1:]:\n        result.extend([delimeter, number])\n\n    return result",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/6",
+        "completion": "    return [max([len(list(group)) for group in re.split(r'\\s+', paren_string)]) for _ in range(len(re.split(r'\\s+', paren_string)))]\n\n",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/7",
+        "completion": "    return [string for string in strings if substring in string]\n\n",
+        "passed": true
+      }
+    ]
+  }
+}

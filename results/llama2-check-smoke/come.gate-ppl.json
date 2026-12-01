@@ -1,0 +1,103 @@
+{
+  "slurm_job_id": "42276974",
+  "datasets": [
+    "wiki2"
+  ],
+  "sequence_length": 2048,
+  "samples": {
+    "wiki2": 166
+  },
+  "seed": 10,
+  "merge_mapping": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    [
+      20,
+      21
+    ],
+    [
+      22,
+      23
+    ],
+    24,
+    [
+      25,
+      26
+    ],
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "variants": {
+    "merge_aware": {
+      "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/llama2-check-smoke/come/Llama-2-7b-hf_concat_merge_bi_29_worepeat",
+      "physical_layers": 29,
+      "logical_executions": 32,
+      "parameters": 6131290112,
+      "execution_plan": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        20,
+        21,
+        21,
+        22,
+        23,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ],
+      "trainer_state": {
+        "path": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/llama2-check-smoke/distill/come.gate/state/best.pt",
+        "step": 20,
+        "best": {
+          "ppl": 13.528549026552797,
+          "step": 20
+        }
+      },
+      "loop_adapters": true,
+      "wiki2_ppl": 6.395598459165771
+    }
+  }
+}

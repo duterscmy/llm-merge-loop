@@ -1,0 +1,107 @@
+{
+  "slurm_job_id": "42276511",
+  "model": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-search-selectors/best-constructed/model",
+  "trainer_state": "/rds/project/rds-ANp1r5rmWwQ/rc-cao1/llm-merge-loop/checkpoints/qwen3-commonsense/first.merge.distilled/state/best.pt",
+  "layers": 33,
+  "limit": 8,
+  "gsm8k": {
+    "accuracy": 0.625,
+    "samples": 8,
+    "records": [
+      {
+        "completion": " Janet's ducks lay 16 eggs per day.\nShe eats 3 eggs for breakfast, so she has 16 - 3 = 13 eggs left.\nShe bakes muffins for her friends, using 4 eggs, so she has 13 - 4 = 9 eggs left.\nShe sells the remaining 9 eggs at the farmers' market for $2 per egg, so she makes 9 * $2 = $18 every day at the farmers' market.\nThe answer is $18.",
+        "prediction": 18.0,
+        "target": 18.0,
+        "correct": true
+      },
+      {
+        "completion": " The robe takes 2 bolts of blue fiber and half that much white fiber, so it takes 2 + 2/2 = 3 bolts in total.\nThe answer is 3.",
+        "prediction": 3.0,
+        "target": 3.0,
+        "correct": true
+      },
+      {
+        "completion": " The value of the house increased by 150/100 * $80,000 = $120,000.\nThe total cost of the house and repairs is $80,000 + $50,000 = $130,000.\nThe profit is the increased value minus the total cost, which is $120,000 - $130,000 = -$10,000.\nThe answer is that Josh lost $10,000.",
+        "prediction": 10000.0,
+        "target": 70000.0,
+        "correct": false
+      },
+      {
+        "completion": " James runs 3 sprints 3 times a week, so he runs 3 * 3 = 9 sprints a week.  He runs 60 meters each sprint, so he runs 9 * 60 = 540 meters a week.\nThe answer is 540.",
+        "prediction": 540.0,
+        "target": 540.0,
+        "correct": true
+      },
+      {
+        "completion": " Wendi feeds her chickens 3 cups of mixed chicken feed per chicken per day.  She feeds her chickens 3 cups of feed in the morning and 25 cups in the afternoon, for a total of 3 + 25 = 28 cups of feed.  She has 20 chickens, so she needs to feed them a total of 20 * 3 = 60 cups of feed per day.  She has already given them 28 cups of feed, so she needs to give them 60 - 28 = 32 cups of feed in the final meal of the day.  The answer is 32.",
+        "prediction": 32.0,
+        "target": 20.0,
+        "correct": false
+      },
+      {
+        "completion": " The first glass costs $5.\nThe second glass costs $5 * 0.6 = $3.\nKylar buys 16 glasses, so he gets 15 glasses at $3 each, and 1 glass at $5.\nThe total cost is 15 * $3 + 1 * $5 = $50.\nThe answer is $50.",
+        "prediction": 50.0,
+        "target": 64.0,
+        "correct": false
+      },
+      {
+        "completion": " If Seattle has 20 sheep, then Charleston has 4 * 20 = 80 sheep. Since Toulouse has twice as many sheep as Charleston, Toulouse has 2 * 80 = 160 sheep. Therefore, the total number of sheep in Toulouse, Charleston, and Seattle is 20 + 80 + 160 = 260 sheep. The answer is 260.",
+        "prediction": 260.0,
+        "target": 260.0,
+        "correct": true
+      },
+      {
+        "completion": " First, we need to find out how much of the file Carla has downloaded before the restart. 40% of 200 GB is 0.4 * 200 = 80 GB. So, Carla has downloaded 80 GB before the restart.\n\nNext, we need to find out how long it takes to download the remaining 120 GB (200 GB - 80 GB = 120 GB). Since Carla can download 2 GB per minute, it will take her 120 GB / 2 GB/minute = 60 minutes to download the remaining 120 GB.\n\nNow, we need to add the 20 minutes it takes for the restart and the 60 minutes it takes to download the remaining 120 GB. The total download time is 20 minutes + 60 minutes = 80 minutes.\n\nFinally, we need to find out how much of the file Carla has downloaded in 80 minutes. Since she can download 2 GB per minute, she will have downloaded 2 GB/minute * 80 minutes = 160 GB.\n\nSo, the final answer is that it takes Carla 80 minutes to download the file, and she will have downloaded 160 GB of the file.",
+        "prediction": 160.0,
+        "target": 160.0,
+        "correct": true
+      }
+    ]
+  },
+  "humaneval": {
+    "pass@1": 0.75,
+    "samples": 8,
+    "records": [
+      {
+        "task_id": "HumanEval/0",
+        "completion": "    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/1",
+        "completion": "    groups = []\n    current_group = \"\"\n    stack = []\n    for char in paren_string:\n        if char == \" \":\n            continue\n        if char == \"(\":\n            stack.append(char)\n        elif char == \")\":\n            if stack:\n                stack.pop()\n                if not stack:\n                    groups.append(current_group)\n                    current_group = \"\"\n                else:\n                    current_group += char\n            else:\n                groups.append(current_group)\n                current_group = \"\"\n    if stack:\n        raise ValueError(\"Unbalanced parentheses\")\n    return groups\n\n",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/2",
+        "completion": "    return number % 1\n\n",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/3",
+        "completion": "    balance = 0\n    for op in operations:\n        balance += op\n        if balance < 0:\n            return True\n    return False",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/4",
+        "completion": "    mean = sum(numbers) / len(numbers)\n    return sum(abs(x - mean) for x in numbers) / len(numbers)",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/5",
+        "completion": "    if not numbers:\n        return []\n\n    result = [numbers[0]]\n    for i in range(1, len(numbers)):\n        result.extend([delimeter, numbers[i]])\n    return result",
+        "passed": true
+      },
+      {
+        "task_id": "HumanEval/6",
+        "completion": "    return [max([len(list(group)) for group in re.split(r'\\s+', paren_string)]) for _ in range(len(re.split(r'\\s+', paren_string)))]",
+        "passed": false
+      },
+      {
+        "task_id": "HumanEval/7",
+        "completion": "    return [string for string in strings if substring in string]\n\n",
+        "passed": true
+      }
+    ]
+  }
+}
