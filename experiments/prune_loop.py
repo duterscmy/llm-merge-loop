@@ -439,9 +439,9 @@ def run_tasks(args):
         result["wiki2_test_ppl"] = perplexity(model, test[:args.test_blocks] if args.test_blocks else test)
         print("wiki2 test PPL", result["wiki2_test_ppl"], flush=True)
         prompts = [f"Question: {n} + {n + 7} = ?\nAnswer:" for n in (3, 18, 41, 256)]
-        cached = generation.generate(model, tokenizer, prompts, 48, [], 4)
+        cached = generation.generate(model, tokenizer, prompts, 48, generation.GSM_STOP, 4)
         generation.USE_CACHE = False
-        result["cache_check"] = cached == generation.generate(model, tokenizer, prompts, 48, [], 4)
+        result["cache_check"] = cached == generation.generate(model, tokenizer, prompts, 48, generation.GSM_STOP, 4)
         generation.USE_CACHE = True
         print("cached decoding matches uncached:", result["cache_check"], flush=True)
         for name, run in (("gsm8k", generation.run_gsm8k), ("humaneval", generation.run_humaneval)):
