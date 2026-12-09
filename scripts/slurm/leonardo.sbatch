@@ -11,6 +11,9 @@
 # "prepare" on a login node first.
 # Usage: sbatch -J pl-u60 -t 02:00:00 scripts/slurm/leonardo.sbatch extra --setting u60
 #        sbatch -J pl-shared -t 01:00:00 scripts/slurm/leonardo.sbatch shared
+# Distillation needs four GPUs and the other module:
+#        sbatch -J pl-distill -t 04:00:00 --gres=gpu:4 --cpus-per-task=32 --mem=240G \
+#            --export=ALL,PL_MODULE=experiments.prune_loop_distill scripts/slurm/leonardo.sbatch train ...
 set -euo pipefail
 S=/leonardo_scratch/large/userexternal/mcao0000
 R=/leonardo/home/userexternal/mcao0000/llm-merge-loop
@@ -19,5 +22,5 @@ export HF_DATASETS_OFFLINE=1 PYTHONPATH=$R/evaluate
 cd "$R"
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) args=$*"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
-exec "$S/envs/prune-loop-py311/bin/python" -u -m experiments.prune_loop "$@" \
+exec "$S/envs/prune-loop-py311/bin/python" -u -m "${PL_MODULE:-experiments.prune_loop}" "$@" \
     --model "$S/models/Qwen3-8B-Base" --data "$S/prune-loop-runs/data/blocks.pt"

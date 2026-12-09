@@ -84,7 +84,7 @@ def perplexity(model, blocks, batch_size=2):
 
 
 class Pass(nn.Module):
-    """One execution of a layer that writes ``gate`` times its update."""
+    """One execution of a layer that writes ``gate`` times its update (scalar or per channel)."""
 
     def __init__(self, layer, gate, position):
         super().__init__()
@@ -94,9 +94,10 @@ class Pass(nn.Module):
         self.layer.self_attn.layer_idx = self.position  # every pass has its own KV-cache slot
         out = self.layer(hidden_states, *args, **kwargs)
         new = out[0] if isinstance(out, tuple) else out
-        if self.gate != 1.0:
+        if isinstance(self.gate, torch.Tensor) or self.gate != 1.0:
             base = hidden_states.float()
-            new = (base + self.gate * (new.float() - base)).to(new.dtype)
+            gate = self.gate.to(base.device) if isinstance(self.gate, torch.Tensor) else self.gate
+            new = (base + gate * (new.float() - base)).to(new.dtype)
         return (new, *out[1:]) if isinstance(out, tuple) else new
 
 
@@ -424,10 +425,15 @@ def run_tasks(args):
         tokenizer.pad_token = tokenizer.eos_token
     model = load(args.weights or args.model)
     depth = len(model.model.layers)
-    plan = json.loads(args.plan.read_text())["plan"] if args.plan else layer_plan(depth, {})
+    if args.plan and args.plan.suffix == ".pt":  # trained schedule with per-channel gates
+        plan = torch.load(args.plan)
+    else:
+        plan = json.loads(args.plan.read_text())["plan"] if args.plan else layer_plan(depth, {})
     plan = [tuple(item) for item in plan]
     limit = argparse.Namespace(limit=args.limit or None, batch_size=args.batch_size)
-    result = {"weights": str(args.weights or args.model), "plan": plan, "limit": args.limit}
+    result = {"weights": str(args.weights or args.model), "limit": args.limit,
+              "plan": [(layer, gate.mean().item() if isinstance(gate, torch.Tensor) else gate)
+                       for layer, gate in plan]}
     out_path = args.output / f"tasks-{args.tag}.json"
 
     def save():
@@ -484,7 +490,7 @@ def main():
     parser.add_argument("--save-weights", type=Path, help="extra: save the pruned model here")
     parser.add_argument("--tag", help="output file name; required for tasks")
     parser.add_argument("--weights", type=Path, help="tasks: saved pruned model (default: --model)")
-    parser.add_argument("--plan", type=Path, help="tasks: extra-*.json whose schedule to run")
+    parser.add_argument("--plan", type=Path, help="tasks: extra-*.json or schedule.pt to run")
     parser.add_argument("--limit", type=int, default=0, help="tasks: examples per task, 0 = all")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--overlaps", type=float, nargs="*", default=[0.0, 0.4, 0.7])
