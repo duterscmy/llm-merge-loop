@@ -26,7 +26,7 @@ import torch.nn.functional as F
 from torch import nn
 
 LOOP_GRID = [(1.0, 0.25), (1.0, 0.5), (0.75, 0.5), (0.5, 0.5)]
-CONTROL_GRID = [(1.25, 0.0), (1.5, 0.0)]
+CONTROL_GRID = [(0.5, 0.0), (0.75, 0.0), (1.25, 0.0), (1.5, 0.0)]  # single pass, damped or amplified
 MIN_GAIN = 0.002  # relative validation-PPL improvement needed to accept another layer
 
 
