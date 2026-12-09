@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Training-free pilot: unstructured pruning (Wanda) followed by looping.
+"""Training-free pilot: unstructured pruning (Wanda or SparseGPT) followed by looping.
 
   prepare  (CPU, needs internet) tokenise calibration / validation / test blocks into one file.
   extra    prune every layer at one setting, then search for layers whose second, gated
@@ -136,16 +136,20 @@ def linears(layer):
 
 
 @torch.no_grad()
-def input_norms(model, calib, layers, stop_after=None, batch_size=8):
-    """L2 norm of every input feature of every linear in ``layers`` over the calibration set."""
+def input_norms(model, calib, layers, stop_after=None, batch_size=8, gram=False):
+    """L2 norm of every input feature of every linear in ``layers`` over the calibration set.
+
+    With ``gram`` the full X^T X of each linear's input is returned instead.
+    """
     stats, hooks = {}, []
     for index in layers:
         for name, module in linears(model.model.layers[index]).items():
-            stats[(index, name)] = torch.zeros(module.in_features, device=model.device)
+            shape = (module.in_features,) * (2 if gram else 1)
+            stats[(index, name)] = torch.zeros(shape, device=model.device)
 
             def hook(_module, inputs, _output, key=(index, name)):
-                x = inputs[0].float()
-                stats[key] += x.reshape(-1, x.shape[-1]).pow(2).sum(0)
+                x = inputs[0].float().reshape(-1, inputs[0].shape[-1])
+                stats[key] += x.T @ x if gram else x.pow(2).sum(0)
             hooks.append(module.register_forward_hook(hook))
     if stop_after is not None:
         def stop(*_):
@@ -158,7 +162,7 @@ def input_norms(model, calib, layers, stop_after=None, batch_size=8):
             pass
     for hook in hooks:
         hook.remove()
-    return {key: value.sqrt() for key, value in stats.items()}
+    return stats if gram else {key: value.sqrt() for key, value in stats.items()}
 
 
 def keep_mask(score, keep, pattern="unstructured"):
@@ -188,17 +192,66 @@ def wanda(model, calib, keep, pattern):
     return kept / total
 
 
+def sparsegpt_weight(w, h, keep, pattern, block=128, damp=0.01):
+    """SparseGPT for one weight (out x in) given h = X^T X of its input; returns the new weight.
+
+    Columns are pruned left to right and each pruned value's error is moved onto the
+    columns to its right through the inverse Hessian.
+    """
+    w, h = w.double().clone(), h.double().clone()
+    dead = h.diagonal() == 0
+    h.diagonal()[dead] = 1
+    w[:, dead] = 0
+    h.diagonal().add_(damp * h.diagonal().mean())
+    hinv = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(h)), upper=True)
+    for start in range(0, w.shape[1], block):
+        end = min(start + block, w.shape[1])
+        w1, hinv1 = w[:, start:end].clone(), hinv[start:end, start:end]
+        diag = hinv1.diagonal()
+        err = torch.zeros_like(w1)
+        if pattern == "2:4":
+            prune = torch.zeros_like(w1, dtype=torch.bool)
+        else:
+            score = w1.pow(2) / diag.pow(2)
+            prune = score <= score.flatten().sort().values[int(score.numel() * (1 - keep))]
+        for i in range(end - start):
+            if pattern == "2:4" and i % 4 == 0:
+                score = w1[:, i:i + 4].pow(2) / diag[i:i + 4].pow(2)
+                prune.scatter_(1, i + score.topk(2, dim=1, largest=False).indices, True)
+            err[:, i] = w1[:, i] * prune[:, i] / diag[i]
+            w1[:, i:] -= err[:, i, None] * hinv1[i, i:]
+        w[:, start:end] = w1.masked_fill(prune, 0)
+        w[:, end:] -= err @ hinv[start:end, end:]
+    return w
+
+
+@torch.no_grad()
+def sparsegpt(model, calib, keep, pattern):
+    """Sequential SparseGPT, with the same calibration inputs per layer as ``wanda``."""
+    kept = total = 0
+    for index, layer in enumerate(model.model.layers):
+        grams = input_norms(model, calib, [index], stop_after=index, gram=True)
+        for name, module in linears(layer).items():
+            weight = sparsegpt_weight(module.weight, grams.pop((index, name)), keep, pattern)
+            module.weight.copy_(weight.to(module.weight.dtype))
+            kept += (weight != 0).sum().item()
+            total += weight.numel()
+    return kept / total
+
+
 def run_extra(args):
     data = torch.load(args.data)
-    out_path = args.output / f"extra-{args.setting}.json"
+    suffix = "" if args.pruner == "wanda" or args.setting == "dense" else f"-{args.pruner}"
+    out_path = args.output / f"extra-{args.setting}{suffix}.json"
     model = load(args.model)
     depth = len(model.model.layers)
-    result = {"setting": args.setting, "depth": depth, "val_blocks": args.val_blocks}
+    result = {"setting": args.setting, "pruner": args.pruner, "depth": depth, "val_blocks": args.val_blocks}
     started = time.time()
     if args.setting != "dense":
         pattern = "2:4" if args.setting == "nm24" else "unstructured"
         keep = 0.5 if pattern == "2:4" else 1 - int(args.setting[1:]) / 100
-        result["kept_fraction"] = wanda(model, data["calib"][:args.calib_samples], keep, pattern)
+        prune = {"wanda": wanda, "sparsegpt": sparsegpt}[args.pruner]
+        result["kept_fraction"] = prune(model, data["calib"][:args.calib_samples], keep, pattern)
         result["prune_seconds"] = time.time() - started
     step = max(1, len(data["val"]) // args.val_blocks)
     val, test = data["val"][::step][:args.val_blocks], data["test"]
@@ -344,6 +397,7 @@ def main():
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("results/prune-loop"))
     parser.add_argument("--setting", default="dense", help="dense, u50, u60, u70 or nm24")
+    parser.add_argument("--pruner", choices=["wanda", "sparsegpt"], default="wanda")
     parser.add_argument("--calib-samples", type=int, default=128)
     parser.add_argument("--calib-length", type=int, default=1024)
     parser.add_argument("--eval-length", type=int, default=2048)
