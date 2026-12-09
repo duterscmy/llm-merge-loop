@@ -7,6 +7,8 @@
            that separates "a second pass helps" from "the update had the wrong size".
   shared   adjacent layers share one stored value on overlapping mask positions, compared
            with plain pruning that stores the same number of values.
+  tasks    GSM8K, HumanEval and six zero-shot commonsense tasks for saved weights under a
+           schedule found by ``extra``.
 
 Gate form (same as loop/adapters.py): h_out = h_in + g * (layer(h_in) - h_in).
 Configurations are selected on WikiText-2 validation and reported on WikiText-2 test.
@@ -27,7 +29,8 @@ from torch import nn
 
 LOOP_GRID = [(1.0, 0.25), (1.0, 0.5), (0.75, 0.5), (0.5, 0.5)]
 CONTROL_GRID = [(0.5, 0.0), (0.75, 0.0), (1.25, 0.0), (1.5, 0.0)]  # single pass, damped or amplified
-MIN_GAIN = 0.002  # relative validation-PPL improvement needed to accept another layer
+MIN_GAIN = 0.002  # relative validation-PPL improvement needed to accept another pass
+COMMONSENSE = ["arc_easy", "arc_challenge", "hellaswag", "openbookqa", "piqa", "winogrande"]
 
 
 def prepare(args):
@@ -83,11 +86,12 @@ def perplexity(model, blocks, batch_size=2):
 class Pass(nn.Module):
     """One execution of a layer that writes ``gate`` times its update."""
 
-    def __init__(self, layer, gate):
+    def __init__(self, layer, gate, position):
         super().__init__()
-        self.layer, self.gate = layer, gate
+        self.layer, self.gate, self.position = layer, gate, position
 
     def forward(self, hidden_states, *args, **kwargs):
+        self.layer.self_attn.layer_idx = self.position  # every pass has its own KV-cache slot
         out = self.layer(hidden_states, *args, **kwargs)
         new = out[0] if isinstance(out, tuple) else out
         if self.gate != 1.0:
@@ -100,24 +104,21 @@ class Pass(nn.Module):
 def schedule(model, plan):
     """plan: list of (physical layer index, gate), executed in order."""
     physical = model.model.layers
-    model.model.layers = nn.ModuleList([Pass(physical[i], g) for i, g in plan])
+    model.model.layers = nn.ModuleList([Pass(physical[i], g, position)
+                                        for position, (i, g) in enumerate(plan)])
     model.config.num_hidden_layers = len(plan)
     try:
         yield
     finally:
         model.model.layers = physical
         model.config.num_hidden_layers = len(physical)
+        for index, layer in enumerate(physical):
+            layer.self_attn.layer_idx = index
 
 
 def layer_plan(depth, loops):
-    """loops: {layer: (g1, g2)}; g2 == 0 means a single pass scaled by g1."""
-    plan = []
-    for layer in range(depth):
-        g1, g2 = loops.get(layer, (1.0, 0.0))
-        plan.append((layer, g1))
-        if g2:
-            plan.append((layer, g2))
-    return plan
+    """loops: {layer: gates}, one gate per consecutive pass; a zero gate drops that pass."""
+    return [(layer, gate) for layer in range(depth) for gate in loops.get(layer, (1.0,)) if gate]
 
 
 def block_plan(depth, start, length, gate):
@@ -243,6 +244,8 @@ def run_extra(args):
     data = torch.load(args.data)
     suffix = "" if args.pruner == "wanda" or args.setting == "dense" else f"-{args.pruner}"
     out_path = args.output / f"extra-{args.setting}{suffix}.json"
+    if args.tag:
+        out_path = args.output / f"extra-{args.tag}.json"
     model = load(args.model)
     depth = len(model.model.layers)
     result = {"setting": args.setting, "pruner": args.pruner, "depth": depth, "val_blocks": args.val_blocks}
@@ -253,6 +256,8 @@ def run_extra(args):
         prune = {"wanda": wanda, "sparsegpt": sparsegpt}[args.pruner]
         result["kept_fraction"] = prune(model, data["calib"][:args.calib_samples], keep, pattern)
         result["prune_seconds"] = time.time() - started
+        if args.save_weights:
+            model.save_pretrained(args.save_weights)
     step = max(1, len(data["val"]) // args.val_blocks)
     val, test = data["val"][::step][:args.val_blocks], data["test"]
     if args.test_blocks:
@@ -281,31 +286,49 @@ def run_extra(args):
     round1 = {}
     for layer in candidates:
         round1[layer] = {f"{g1},{g2}": evaluate(layer_plan(depth, {layer: (g1, g2)}))
-                         for g1, g2 in LOOP_GRID + CONTROL_GRID}
+                         for g1, g2 in LOOP_GRID + ([] if args.loop_only else CONTROL_GRID)}
         print(f"layer {layer}: " + " ".join(f"{k}={v:.3f}" for k, v in round1[layer].items()),
               flush=True)
     result["val"]["round1"] = round1
     save()
 
-    def greedy(grid):
-        """Add layers one at a time while validation PPL improves by MIN_GAIN."""
+    def greedy(grid, deepen=False):
+        """One move at a time while validation PPL improves by MIN_GAIN.
+
+        A move gives a new layer the gates of ``grid``; with ``deepen`` it may instead give an
+        already chosen layer one more pass, which costs the same compute as a new layer.
+        """
         best_of = {layer: min(round1[layer][f"{g1},{g2}"] for g1, g2 in grid) for layer in candidates}
         pool = sorted(candidates, key=best_of.get)[:args.pool]
         chosen, current, trace = {}, base, []
-        while len(chosen) < args.max_layers:
-            trials = {(layer, gates): evaluate(layer_plan(depth, {**chosen, layer: gates}))
-                      for layer in pool if layer not in chosen for gates in grid}
+        while len(trace) < args.max_moves:
+            moves = [(layer, gates) for layer in pool if layer not in chosen for gates in grid]
+            if deepen:
+                for layer, gates in chosen.items():
+                    count = len(gates) + 1
+                    moves += [(layer, gates + (0.25,)), (layer, gates + (0.5,)),
+                              (layer, (round(1 / count, 3),) * count)]
+            trials = {move: evaluate(layer_plan(depth, {**chosen, move[0]: move[1]})) for move in moves}
             (layer, gates), ppl = min(trials.items(), key=lambda item: item[1])
             if ppl > current * (1 - MIN_GAIN):
                 break
             chosen[layer], current = gates, ppl
             trace.append({"layer": layer, "gates": gates, "val": ppl})
-            print(f"greedy add layer {layer} gates {gates}: {ppl:.4f}", flush=True)
+            print(f"greedy layer {layer} gates {gates}: {ppl:.4f}", flush=True)
         return chosen, current, trace
 
-    loops, loop_val, loop_trace = greedy(LOOP_GRID)
-    controls, control_val, control_trace = greedy(CONTROL_GRID)
+    loops, loop_val, loop_trace = greedy(LOOP_GRID, deepen=True)
     result["val"]["loop"] = {"trace": loop_trace, "ppl": loop_val}
+    result["plan"] = layer_plan(depth, loops)
+    save()
+    direct = layer_plan(depth, {layer: (1.0,) * len(gates) for layer, gates in loops.items()})
+    if args.loop_only:
+        result["test"] = {"base": evaluate(layer_plan(depth, {}), test),
+                          "loop": evaluate(result["plan"], test), "direct_loop": evaluate(direct, test)}
+        print(json.dumps(result["test"]), flush=True)
+        return save()
+
+    controls, control_val, control_trace = greedy(CONTROL_GRID)
     result["val"]["control"] = {"trace": control_trace, "ppl": control_val}
     save()
 
@@ -323,9 +346,9 @@ def run_extra(args):
 
     result["test"] = {
         "base": evaluate(layer_plan(depth, {}), test),
-        "loop": evaluate(layer_plan(depth, loops), test),
+        "loop": evaluate(result["plan"], test),
         "control": evaluate(layer_plan(depth, controls), test),
-        "direct_loop": evaluate(layer_plan(depth, {layer: (1.0, 1.0) for layer in loops}), test),
+        "direct_loop": evaluate(direct, test),
         "block": evaluate(block_plan(depth, *block), test),
     }
     print(json.dumps(result["test"]), flush=True)
@@ -390,9 +413,60 @@ def run_shared(args):
         (args.output / "shared.json").write_text(json.dumps(result, indent=1) + "\n")
 
 
+def run_tasks(args):
+    from transformers import AutoTokenizer
+
+    from experiments import eval_generation as generation
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = load(args.weights or args.model)
+    depth = len(model.model.layers)
+    plan = json.loads(args.plan.read_text())["plan"] if args.plan else layer_plan(depth, {})
+    plan = [tuple(item) for item in plan]
+    limit = argparse.Namespace(limit=args.limit or None, batch_size=args.batch_size)
+    result = {"weights": str(args.weights or args.model), "plan": plan, "limit": args.limit}
+    out_path = args.output / f"tasks-{args.tag}.json"
+
+    def save():
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(result, indent=1) + "\n")
+
+    with schedule(model, plan):
+        test = torch.load(args.data)["test"]
+        result["wiki2_test_ppl"] = perplexity(model, test[:args.test_blocks] if args.test_blocks else test)
+        print("wiki2 test PPL", result["wiki2_test_ppl"], flush=True)
+        prompts = [f"Question: {n} + {n + 7} = ?\nAnswer:" for n in (3, 18, 41, 256)]
+        cached = generation.generate(model, tokenizer, prompts, 48, [], 4)
+        generation.USE_CACHE = False
+        result["cache_check"] = cached == generation.generate(model, tokenizer, prompts, 48, [], 4)
+        generation.USE_CACHE = True
+        print("cached decoding matches uncached:", result["cache_check"], flush=True)
+        for name, run in (("gsm8k", generation.run_gsm8k), ("humaneval", generation.run_humaneval)):
+            result[name] = run(model, tokenizer, limit)
+            print(name, {k: v for k, v in result[name].items() if k != "records"}, flush=True)
+            save()
+        from lm_eval import evaluator
+        from lm_eval.models.gpt2 import HFLM
+
+        harness = evaluator.simple_evaluate(
+            model=HFLM(pretrained=model, tokenizer=tokenizer, batch_size=args.batch_size,
+                       max_batch_size=args.batch_size),
+            tasks=COMMONSENSE, num_fewshot=0, batch_size=args.batch_size, device="cuda", no_cache=True,
+            limit=args.limit or None, bootstrap_iters=1000)["results"]
+    # Length-normalised accuracy where the task reports it, plain accuracy for WinoGrande.
+    scores = {task: 100 * (harness[task]["acc"] if task == "winogrande"
+                           else harness[task].get("acc_norm", harness[task]["acc"])) for task in COMMONSENSE}
+    result["commonsense"] = {**scores, "average": sum(scores.values()) / len(scores), "harness": harness}
+    print({k: v for k, v in result["commonsense"].items() if k != "harness"}, flush=True)
+    save()
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["prepare", "extra", "shared"])
+    parser.add_argument("mode", choices=["prepare", "extra", "shared", "tasks"])
     parser.add_argument("--model", required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("results/prune-loop"))
@@ -405,10 +479,17 @@ def main():
     parser.add_argument("--test-blocks", type=int, default=0, help="0 = all")
     parser.add_argument("--layer-stride", type=int, default=1)
     parser.add_argument("--pool", type=int, default=8)
-    parser.add_argument("--max-layers", type=int, default=6)
+    parser.add_argument("--max-moves", type=int, default=6, help="extra passes the search may add")
+    parser.add_argument("--loop-only", action="store_true", help="extra: skip the controls and block loops")
+    parser.add_argument("--save-weights", type=Path, help="extra: save the pruned model here")
+    parser.add_argument("--tag", help="output file name; required for tasks")
+    parser.add_argument("--weights", type=Path, help="tasks: saved pruned model (default: --model)")
+    parser.add_argument("--plan", type=Path, help="tasks: extra-*.json whose schedule to run")
+    parser.add_argument("--limit", type=int, default=0, help="tasks: examples per task, 0 = all")
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--overlaps", type=float, nargs="*", default=[0.0, 0.4, 0.7])
     args = parser.parse_args()
-    {"prepare": prepare, "extra": run_extra, "shared": run_shared}[args.mode](args)
+    {"prepare": prepare, "extra": run_extra, "shared": run_shared, "tasks": run_tasks}[args.mode](args)
 
 
 if __name__ == "__main__":

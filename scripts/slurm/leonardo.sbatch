@@ -15,6 +15,7 @@ set -euo pipefail
 S=/leonardo_scratch/large/userexternal/mcao0000
 R=/leonardo/home/userexternal/mcao0000/llm-merge-loop
 export HF_HOME=$S/prune-loop-runs/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+export HF_DATASETS_OFFLINE=1 PYTHONPATH=$R/evaluate
 cd "$R"
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) args=$*"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
