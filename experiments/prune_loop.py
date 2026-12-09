@@ -325,8 +325,7 @@ def run_shared(args):
                 own_a = torch.zeros_like(shared)
                 own_a.scatter_(1, (wa.abs() * na).masked_fill(shared, -1).topk(private_count, dim=1).indices, True)
                 own_b = torch.zeros_like(shared)
-                own_b.scatter_(1, (wb.abs() * nb).masked_fill(shared | own_a, -1)
-                               .topk(private_count, dim=1).indices, True)
+                own_b.scatter_(1, (wb.abs() * nb).masked_fill(shared, -1).topk(private_count, dim=1).indices, True)
                 mean = (wa + wb) / 2
                 assign(a, name, mean * shared + wa * own_a)
                 assign(b, name, mean * shared + wb * own_b)
