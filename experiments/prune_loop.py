@@ -247,7 +247,7 @@ def run_extra(args):
     out_path = args.output / f"extra-{args.setting}{suffix}.json"
     if args.tag:
         out_path = args.output / f"extra-{args.tag}.json"
-    model = load(args.model)
+    model = load(args.weights or args.model)
     depth = len(model.model.layers)
     result = {"setting": args.setting, "pruner": args.pruner, "depth": depth, "val_blocks": args.val_blocks}
     started = time.time()
@@ -489,7 +489,7 @@ def main():
     parser.add_argument("--loop-only", action="store_true", help="extra: skip the controls and block loops")
     parser.add_argument("--save-weights", type=Path, help="extra: save the pruned model here")
     parser.add_argument("--tag", help="output file name; required for tasks")
-    parser.add_argument("--weights", type=Path, help="tasks: saved pruned model (default: --model)")
+    parser.add_argument("--weights", type=Path, help="extra, tasks: saved model to load (default: --model)")
     parser.add_argument("--plan", type=Path, help="tasks: extra-*.json or schedule.pt to run")
     parser.add_argument("--limit", type=int, default=0, help="tasks: examples per task, 0 = all")
     parser.add_argument("--batch-size", type=int, default=32)
