@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Distil a pruned model, with or without a looped schedule, from the dense teacher.
 
-  prepare  (CPU, needs internet) pack C4 documents into fixed-length training blocks.
+  prepare  (CPU, needs internet) pack C4 documents, or a mix of sources, into fixed-length
+           training blocks.
   train    masked fine-tuning of every pruned linear weight, so the sparsity pattern is kept,
            plus per-channel gates on the looped passes when a schedule is given.
            With --pass-rank every pass of a looped layer also gets its own low-rank update on
@@ -19,6 +20,7 @@ import argparse
 import copy
 import json
 import math
+import re
 import time
 from pathlib import Path
 
@@ -29,24 +31,105 @@ from torch import nn
 from experiments.prune_loop import layer_plan, linears, perplexity
 
 
-def prepare(args):
+SOURCES = {  # name: (dataset, file, text of a row; None skips the row)
+    "c4": ("allenai/c4", "en/c4-train.00000-of-01024.json.gz", lambda row: row["text"]),
+    "web-edu": ("HuggingFaceFW/fineweb-edu", "sample/10BT/000_00000.parquet", lambda row: row["text"]),
+    "math-web": ("open-web-math/open-web-math", "data/train-00000-of-00114-5a023365406cb9c4.parquet",
+                 lambda row: row["text"]),
+    # The GSM8K rows are that benchmark's training split; leave them out so the mix stays generic.
+    "math-solutions": ("AI-MO/NuminaMath-CoT", "data/train-00000-of-00005.parquet",
+                       lambda row: None if row["source"] == "gsm8k" else f"{row['problem']}\n\n{row['solution']}"),
+    "papers": ("neuralwork/arxiver", "data/train.parquet", lambda row: row["markdown"]),
+    "code": ("codeparrot/codeparrot-clean-valid", "file-000000000054.json.gz", lambda row: row["content"]),
+}
+EVAL_SETS = [("openai/gsm8k", "main", "test"), ("openai/openai_humaneval", None, "test"),
+             ("allenai/ai2_arc", "ARC-Easy", "test"), ("allenai/ai2_arc", "ARC-Challenge", "test"),
+             ("allenai/openbookqa", "main", "test"), ("Rowan/hellaswag", None, "validation"),
+             ("lighteval/piqa", None, "validation"), ("allenai/winogrande", "winogrande_xl", "validation"),
+             ("wikitext", "wikitext-2-raw-v1", "validation"), ("wikitext", "wikitext-2-raw-v1", "test")]
+NGRAM = 13
+
+
+def ngrams(text):
+    words = re.findall(r"\w+", text.lower())
+    return (hash(tuple(words[i:i + NGRAM])) for i in range(len(words) - NGRAM + 1))
+
+
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from strings(item)
+
+
+def evaluation_ngrams():
+    """Hashes of every 13-word window in the evaluation sets, to keep them out of the training data."""
     from datasets import load_dataset
+
+    banned = set()
+    for path, name, split in EVAL_SETS:
+        for row in load_dataset(path, name, split=split):
+            for text in strings(row):
+                banned.update(ngrams(text))
+    return banned
+
+
+def pack(tokenizer, source, count, length, max_document, banned):
+    """Fill ``count`` blocks with documents of one source, each followed by the end-of-text token."""
+    from datasets import load_dataset
+
+    dataset, file, text_of = SOURCES[source]
+    documents, tokens, dropped = [], 0, 0
+    for row in load_dataset(dataset, data_files={"train": file}, split="train", streaming=True):
+        text = text_of(row)
+        if not text:
+            continue
+        if banned and any(gram in banned for gram in ngrams(text)):
+            dropped += 1
+            continue
+        ids = tokenizer(text).input_ids
+        if max_document:
+            ids = ids[:max_document - 1]
+        documents.append(torch.tensor(ids + [tokenizer.eos_token_id], dtype=torch.int32))
+        tokens += len(ids) + 1
+        if tokens >= count * length:
+            break
+    if tokens < count * length:
+        raise SystemExit(f"{source}: only {tokens} tokens, {count * length} needed")
+    return torch.cat(documents)[:count * length].reshape(count, length), \
+        {"blocks": count, "documents": len(documents), "dropped_for_overlap": dropped}
+
+
+def prepare(args):
+    """Without --mix: C4 only, whole documents, as in the first runs. With --mix: several
+    sources by token share, documents capped in length and screened against the evaluation sets."""
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    c4 = load_dataset("allenai/c4", data_files={"train": "en/c4-train.00000-of-01024.json.gz"},
-                      split="train")
-    need, documents, count = args.blocks * args.length, [], 0
-    for start in range(0, len(c4), 1000):
-        for ids in tokenizer(c4[start:start + 1000]["text"]).input_ids:
-            documents.append(torch.tensor(ids + [tokenizer.eos_token_id], dtype=torch.int32))
-            count += len(ids) + 1
-        if count >= need:
-            break
-    blocks = torch.cat(documents)[:need].reshape(args.blocks, args.length)
+    shares = {name: float(share) for name, share in (item.split(":") for item in args.mix.split(","))} \
+        if args.mix else {"c4": 1.0}
+    banned = evaluation_ngrams() if args.mix else set()
+    counts = {name: round(args.blocks * share / sum(shares.values())) for name, share in shares.items()}
+    counts[next(iter(counts))] += args.blocks - sum(counts.values())
+    parts, report = [], {}
+    for name, count in counts.items():
+        blocks, report[name] = pack(tokenizer, name, count, args.length,
+                                    args.max_document if args.mix else 0, banned)
+        parts.append(blocks)
+        print(name, report[name], flush=True)
     args.train_data.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(blocks, args.train_data)
-    print(tuple(blocks.shape), "from", len(documents), "documents")
+    torch.save(torch.cat(parts), args.train_data)
+    if args.mix:
+        args.output.mkdir(parents=True, exist_ok=True)
+        (args.output / f"data-{args.tag}.json").write_text(json.dumps(
+            {"mix": args.mix, "length": args.length, "max_document": args.max_document,
+             "sources": {name: {"dataset": SOURCES[name][0], "file": SOURCES[name][1], **report[name]}
+                         for name in counts}}, indent=1) + "\n")
+    print(tuple(torch.cat(parts).shape), flush=True)
 
 
 NORMS = ("input_layernorm", "post_attention_layernorm")
@@ -252,6 +335,9 @@ def main():
     parser.add_argument("--train-data", type=Path, required=True)
     parser.add_argument("--blocks", type=int, default=24000, help="prepare: training blocks")
     parser.add_argument("--length", type=int, default=512, help="prepare: tokens per block")
+    parser.add_argument("--mix", help="prepare: sources and token shares, e.g. c4:15,code:15 "
+                                      f"(from {', '.join(SOURCES)}); needs --tag")
+    parser.add_argument("--max-document", type=int, default=2048, help="prepare with --mix: tokens kept per document")
     parser.add_argument("--weights", type=Path, help="pruned student")
     parser.add_argument("--plan", type=Path, help="extra-*.json whose looped schedule to train")
     parser.add_argument("--tag")

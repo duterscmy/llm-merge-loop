@@ -1,0 +1,49 @@
+{
+ "mix": "c4:15,math-web:15,math-solutions:15,papers:20,web-edu:20,code:15",
+ "length": 512,
+ "max_document": 2048,
+ "sources": {
+  "c4": {
+   "dataset": "allenai/c4",
+   "file": "en/c4-train.00000-of-01024.json.gz",
+   "blocks": 3600,
+   "documents": 4316,
+   "dropped_for_overlap": 0
+  },
+  "math-web": {
+   "dataset": "open-web-math/open-web-math",
+   "file": "data/train-00000-of-00114-5a023365406cb9c4.parquet",
+   "blocks": 3600,
+   "documents": 1812,
+   "dropped_for_overlap": 8
+  },
+  "math-solutions": {
+   "dataset": "AI-MO/NuminaMath-CoT",
+   "file": "data/train-00000-of-00005.parquet",
+   "blocks": 3600,
+   "documents": 3601,
+   "dropped_for_overlap": 2
+  },
+  "papers": {
+   "dataset": "neuralwork/arxiver",
+   "file": "data/train.parquet",
+   "blocks": 4800,
+   "documents": 1227,
+   "dropped_for_overlap": 15
+  },
+  "web-edu": {
+   "dataset": "HuggingFaceFW/fineweb-edu",
+   "file": "sample/10BT/000_00000.parquet",
+   "blocks": 4800,
+   "documents": 3138,
+   "dropped_for_overlap": 1
+  },
+  "code": {
+   "dataset": "codeparrot/codeparrot-clean-valid",
+   "file": "file-000000000054.json.gz",
+   "blocks": 3600,
+   "documents": 1588,
+   "dropped_for_overlap": 5
+  }
+ }
+}
