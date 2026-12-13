@@ -419,6 +419,10 @@ def run_tasks(args):
 
     from experiments import eval_generation as generation
 
+    out_path = args.output / f"tasks-{args.tag}.json"
+    if args.resume and out_path.exists() and "commonsense" in json.loads(out_path.read_text()):
+        print("evaluation already finished", flush=True)
+        return
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
@@ -434,23 +438,30 @@ def run_tasks(args):
     result = {"weights": str(args.weights or args.model), "limit": args.limit,
               "plan": [(layer, gate.mean().item() if isinstance(gate, torch.Tensor) else gate)
                        for layer, gate in plan]}
-    out_path = args.output / f"tasks-{args.tag}.json"
+    if args.resume and out_path.exists():  # an earlier job ran out of time; keep what it finished
+        result.update(json.loads(out_path.read_text()))
+        print("resuming with", [key for key in result if key not in ("weights", "limit", "plan")], flush=True)
 
     def save():
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(result, indent=1) + "\n")
 
     with schedule(model, plan):
-        test = torch.load(args.data)["test"]
-        result["wiki2_test_ppl"] = perplexity(model, test[:args.test_blocks] if args.test_blocks else test)
-        print("wiki2 test PPL", result["wiki2_test_ppl"], flush=True)
-        prompts = [f"Question: {n} + {n + 7} = ?\nAnswer:" for n in (3, 18, 41, 256)]
-        cached = generation.generate(model, tokenizer, prompts, 48, generation.GSM_STOP, 4)
-        generation.USE_CACHE = False
-        result["cache_check"] = cached == generation.generate(model, tokenizer, prompts, 48, generation.GSM_STOP, 4)
-        generation.USE_CACHE = True
-        print("cached decoding matches uncached:", result["cache_check"], flush=True)
+        if "cache_check" not in result:
+            test = torch.load(args.data)["test"]
+            result["wiki2_test_ppl"] = perplexity(model, test[:args.test_blocks] if args.test_blocks else test)
+            print("wiki2 test PPL", result["wiki2_test_ppl"], flush=True)
+            prompts = [f"Question: {n} + {n + 7} = ?\nAnswer:" for n in (3, 18, 41, 256)]
+            cached = generation.generate(model, tokenizer, prompts, 48, generation.GSM_STOP, 4)
+            generation.USE_CACHE = False
+            result["cache_check"] = cached == generation.generate(model, tokenizer, prompts, 48,
+                                                                  generation.GSM_STOP, 4)
+            generation.USE_CACHE = True
+            print("cached decoding matches uncached:", result["cache_check"], flush=True)
+            save()
         for name, run in (("gsm8k", generation.run_gsm8k), ("humaneval", generation.run_humaneval)):
+            if name in result:
+                continue
             result[name] = run(model, tokenizer, limit)
             print(name, {k: v for k, v in result[name].items() if k != "records"}, flush=True)
             save()
@@ -492,6 +503,7 @@ def main():
     parser.add_argument("--weights", type=Path, help="extra, tasks: saved model to load (default: --model)")
     parser.add_argument("--plan", type=Path, help="tasks: extra-*.json or schedule.pt to run")
     parser.add_argument("--limit", type=int, default=0, help="tasks: examples per task, 0 = all")
+    parser.add_argument("--resume", action="store_true", help="tasks: skip what tasks-<tag>.json already has")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--overlaps", type=float, nargs="*", default=[0.0, 0.4, 0.7])
     args = parser.parse_args()
