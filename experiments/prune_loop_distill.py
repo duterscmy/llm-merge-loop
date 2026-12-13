@@ -308,11 +308,33 @@ def train(args):
     count = {layer: sum(index == layer for index, _ in plan) for layer in adapted}
     for layer in adapted:
         add_pass_linears(physical[layer], count[layer], args.pass_rank)
+    partner = dict(zip(sorted(repeated), sorted(dropped))) if args.fold else {}
+    if args.fold and (len(repeated) != len(dropped) or not repeated <= adapted):
+        raise SystemExit("--fold needs --pass-rank and as many looped layers as dropped ones")
+    captured = []
+    with torch.no_grad():  # the second pass starts as a low-rank picture of the layer it replaces
+        for layer, gone in partner.items():
+            for name, module in physical[layer].named_modules():
+                if not isinstance(module, PassLinear):
+                    continue
+                base = module.base.weight
+                diff = physical[gone].get_submodule(name).weight.to(base.device).float() - base.float()
+                u, s, vh = torch.linalg.svd(diff, full_matrices=False)
+                root = s[:args.pass_rank].sqrt()
+                module.up[1].copy_(u[:, :args.pass_rank] * root)
+                module.down[1].copy_(root[:, None] * vh[:args.pass_rank])
+                captured.append((s[:args.pass_rank].square().sum() / s.square().sum()).item())
+    if captured:
+        print(f"fold: rank {args.pass_rank} keeps {sum(captured) / len(captured):.3f} of the squared "
+              f"difference on average (min {min(captured):.3f}, max {max(captured):.3f})", flush=True)
     passes, seen = [], {}
     for position, (layer, gate) in enumerate(plan):
         if layer in looped or layer in adapted:
             passes.append(GatedPass(physical[layer], gate if layer in looped else None, position,
                                     seen.get(layer, 0), layer in adapted))
+            if layer in partner and seen.get(layer, 0) == 1:
+                for name, norm in passes[-1].norms.items():
+                    norm.load_state_dict(getattr(physical[partner[layer]], name).state_dict())
             seen[layer] = seen.get(layer, 0) + 1
         else:
             passes.append(physical[layer])
@@ -456,6 +478,8 @@ def main():
     parser.add_argument("--plan", type=Path, help="extra-*.json whose looped schedule to train")
     parser.add_argument("--drop-layers", help="layers to leave out, e.g. 9,11,13 (without --plan)")
     parser.add_argument("--loop-layers", help="layers to run twice in a row (without --plan)")
+    parser.add_argument("--fold", action="store_true", help="with --drop-layers, --loop-layers and --pass-rank: "
+                        "start each looped layer's second pass from the dropped layer paired with it")
     parser.add_argument("--tag")
     parser.add_argument("--output", type=Path, default=Path("results/prune-loop"))
     parser.add_argument("--save-weights", type=Path)
