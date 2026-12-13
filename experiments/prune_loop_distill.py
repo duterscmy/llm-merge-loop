@@ -8,6 +8,7 @@
            With --pass-rank every pass of a looped layer also gets its own low-rank update on
            each linear and its own copy of the two layer norms, so the passes can differ.
            --adapt-layers gives the same extras to layers that run once (the control).
+           With --checkpoint and --time-budget a run can be split over several short jobs.
 
 The loss is the forward KL from the teacher's next-token distribution. The student keeps
 float32 master weights spread over all GPUs and runs under bfloat16 autocast; the frozen
@@ -29,6 +30,8 @@ import torch.nn.functional as F
 from torch import nn
 
 from experiments.prune_loop import layer_plan, linears, perplexity
+
+PROCESS_START = time.time()
 
 
 SOURCES = {  # name: (dataset, file, text of a row; None skips the row)
@@ -187,7 +190,63 @@ class GatedPass(nn.Module):
         return (base + self.gate.to(out[0].dtype) * (out[0] - base), *out[1:])
 
 
+MOMENTS = ("exp_avg", "exp_avg_sq")
+
+
+def total(tensors):
+    return sum(tensor.double().sum().item() for tensor in tensors)
+
+
+def save_checkpoint(path, step, weights, masks, others, optimizer, scheduler, result):
+    """Write what a later process needs to continue: the kept entries of every pruned weight and
+    of its two Adam moments (pruned entries are zero in all three), the small extra parameters
+    with their optimizer state, the schedule and the results so far. state.pt goes last and
+    marks the checkpoint as complete."""
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "state.pt").unlink(missing_ok=True)
+    torch.save([weight.data[mask].cpu() for weight, mask in zip(weights, masks)], path / "weights.pt")
+    sums = {"weights": total(weights)}
+    for key in MOMENTS:
+        moments = [optimizer.state[weight][key] for weight in weights]
+        torch.save([moment[mask].cpu() for moment, mask in zip(moments, masks)], path / f"{key}.pt")
+        sums[key] = total(moments)
+    torch.save({"step": step, "adam_step": optimizer.state[weights[0]]["step"], "sums": sums,
+                "others": [(param.data.cpu(), {key: value.cpu() if torch.is_tensor(value) else value
+                                               for key, value in optimizer.state[param].items()})
+                           for param in others],
+                "scheduler": scheduler.state_dict(), "result": result}, path / "state.pt")
+
+
+def load_checkpoint(path, weights, masks, others, optimizer, scheduler):
+    state = torch.load(path / "state.pt", map_location="cpu")
+    for key in ("weights", *MOMENTS):
+        restored = []
+        for weight, mask, values in zip(weights, masks, torch.load(path / f"{key}.pt", map_location="cpu")):
+            if key == "weights":
+                weight.data[mask] = values.to(weight.device)
+                restored.append(weight.data)
+            else:
+                full = torch.zeros_like(weight.data)
+                full[mask] = values.to(weight.device)
+                optimizer.state[weight][key] = full
+                optimizer.state[weight]["step"] = state["adam_step"].clone()
+                restored.append(full)
+        if not math.isclose(total(restored), state["sums"][key], rel_tol=1e-6):
+            raise SystemExit(f"checkpoint {key} do not match what was saved")
+    for param, (data, moments) in zip(others, state["others"]):
+        param.data.copy_(data)
+        optimizer.state[param] = {key: value.to(param.device) if torch.is_tensor(value) and value.dim() else value
+                                  for key, value in moments.items()}
+    scheduler.load_state_dict(state["scheduler"])
+    for group, rate in zip(optimizer.param_groups, scheduler.get_last_lr()):
+        group["lr"] = rate
+    return state["step"], state["result"]
+
+
 def train(args):
+    if args.checkpoint and (args.checkpoint / "done").exists():
+        print("training already finished", flush=True)
+        return
     from transformers import AutoModelForCausalLM
 
     data = torch.load(args.data)
@@ -264,19 +323,28 @@ def train(args):
               "adapter_parameters": sum(p.numel() for p in extras), "curve": []}
     out_path = args.output / f"distill-{args.tag}.json"
 
+    first, spent = 0, 0.0
+    if args.checkpoint and (args.checkpoint / "state.pt").exists():
+        loading = time.time()
+        first, result = load_checkpoint(args.checkpoint, weights, masks, gates + extras, optimizer, scheduler)
+        spent = result["seconds"]
+        print(f"[{args.tag}] resumed at step {first}, learning rate {scheduler.get_last_lr()[0]:.3e}, "
+              f"loaded in {time.time() - loading:.0f} s", flush=True)
+
     def save():
-        result["seconds"] = time.time() - started
+        result["seconds"] = spent + time.time() - started
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(result, indent=1) + "\n")
 
     started = time.time()
-    result["curve"].append({"step": 0, "val": evaluate(val)})
-    print(f"[{args.tag}] kept {kept:.4f} passes {len(plan)} gates {len(gates)} "
-          f"adapter parameters {result['adapter_parameters']} "
-          f"val PPL {result['curve'][0]['val']:.4f}", flush=True)
+    if not first:
+        result["curve"].append({"step": 0, "val": evaluate(val)})
+        print(f"[{args.tag}] kept {kept:.4f} passes {len(plan)} gates {len(gates)} "
+              f"adapter parameters {result['adapter_parameters']} "
+              f"val PPL {result['curve'][0]['val']:.4f}", flush=True)
     order = torch.randperm(len(blocks), generator=torch.Generator().manual_seed(args.seed))
     running, window = 0.0, time.time()
-    for step in range(steps):
+    for step in range(first, steps):
         student.train()
         x = blocks[order[step * args.batch_size:(step + 1) * args.batch_size]].long()
         with torch.no_grad():
@@ -305,6 +373,14 @@ def train(args):
             print(f"step {step + 1} val PPL {result['curve'][-1]['val']:.4f}", flush=True)
             save()
             window = time.time()
+        done = step + 1 - first
+        if args.checkpoint and step + 1 < steps and (step + 1) % args.log_every == 0 and (
+                0 < args.stop_after <= done or 0 < args.time_budget * 60 < time.time() - PROCESS_START):
+            saving = time.time()
+            save()
+            save_checkpoint(args.checkpoint, step + 1, weights, masks, gates + extras, optimizer, scheduler, result)
+            print(f"checkpoint at step {step + 1} written in {time.time() - saving:.0f} s", flush=True)
+            return
 
     test = data["test"][:args.test_blocks] if args.test_blocks else data["test"]
     result["test"] = evaluate(test)
@@ -325,6 +401,11 @@ def train(args):
         student.save_pretrained(args.save_weights)
         torch.save(trained, args.save_weights / "schedule.pt")
         print("saved", args.save_weights, flush=True)
+    if args.checkpoint:
+        args.checkpoint.mkdir(parents=True, exist_ok=True)
+        (args.checkpoint / "done").touch()
+        for name in ("weights", *MOMENTS, "state"):
+            (args.checkpoint / f"{name}.pt").unlink(missing_ok=True)
 
 
 def main():
@@ -351,6 +432,9 @@ def main():
     parser.add_argument("--pass-rank", type=int, default=0, help="rank of each pass's own low-rank update")
     parser.add_argument("--adapt-layers", help="layers that get the per-pass extras (default: looped layers)")
     parser.add_argument("--adapter-lr", type=float, default=1e-4)
+    parser.add_argument("--checkpoint", type=Path, help="directory to resume from and to stop into")
+    parser.add_argument("--time-budget", type=float, default=0, help="minutes after which to checkpoint and exit")
+    parser.add_argument("--stop-after", type=int, default=0, help="steps after which to checkpoint and exit")
     parser.add_argument("--warmup", type=int, default=100)
     parser.add_argument("--max-grad-norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=0)
