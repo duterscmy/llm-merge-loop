@@ -263,8 +263,14 @@ def train(args):
     physical = student.model.layers
     depth = len(physical)
 
+    numbers = lambda text: {int(n) for n in text.split(",")} if text else set()
+    dropped, repeated = numbers(args.drop_layers), numbers(args.loop_layers)
+    if dropped & repeated:
+        raise SystemExit("a layer cannot be both dropped and looped")
     weights, masks = [], []
-    for layer in physical:
+    for index, layer in enumerate(physical):
+        if index in dropped:
+            continue
         for module in linears(layer).values():
             module.weight.data = module.weight.data.float()
             module.weight.requires_grad_(True)
@@ -272,8 +278,11 @@ def train(args):
             masks.append(module.weight.data != 0)
     kept = sum(mask.sum().item() for mask in masks) / sum(mask.numel() for mask in masks)
 
-    plan = [tuple(item) for item in json.loads(args.plan.read_text())["plan"]] if args.plan \
-        else layer_plan(depth, {})
+    if args.plan:
+        plan = [tuple(item) for item in json.loads(args.plan.read_text())["plan"]]
+    else:  # dropped layers never run; looped layers run twice in a row, both gates starting at 1
+        plan = layer_plan(depth, {**{layer: (0.0,) for layer in dropped},
+                                  **{layer: (1.0, 1.0) for layer in repeated}})
     looped = {layer for layer, _ in plan if sum(index == layer for index, _ in plan) > 1}
     adapted = {int(n) for n in args.adapt_layers.split(",")} if args.adapt_layers \
         else (looped if args.pass_rank else set())
@@ -421,6 +430,8 @@ def main():
     parser.add_argument("--max-document", type=int, default=2048, help="prepare with --mix: tokens kept per document")
     parser.add_argument("--weights", type=Path, help="pruned student")
     parser.add_argument("--plan", type=Path, help="extra-*.json whose looped schedule to train")
+    parser.add_argument("--drop-layers", help="layers to leave out, e.g. 9,11,13 (without --plan)")
+    parser.add_argument("--loop-layers", help="layers to run twice in a row (without --plan)")
     parser.add_argument("--tag")
     parser.add_argument("--output", type=Path, default=Path("results/prune-loop"))
     parser.add_argument("--save-weights", type=Path)
