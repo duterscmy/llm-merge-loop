@@ -190,6 +190,25 @@ class GatedPass(nn.Module):
         return (base + self.gate.to(out[0].dtype) * (out[0] - base), *out[1:])
 
 
+@torch.no_grad()
+def unfold(module):
+    """A plain copy of the layer as one GatedPass runs it: low-rank update merged, own norms."""
+    for name, norm in module.norms.items():
+        setattr(module.layer, name, norm)
+    layer = copy.deepcopy(module.layer)
+    for name, switched in [(n, m) for n, m in layer.named_modules() if isinstance(m, PassLinear)]:
+        base = switched.base
+        merged = nn.Linear(base.in_features, base.out_features, bias=base.bias is not None,
+                           device=base.weight.device)
+        merged.weight.copy_(base.weight.float() + switched.up[module.slot].float()
+                            @ switched.down[module.slot].float())
+        if base.bias is not None:
+            merged.bias.copy_(base.bias)
+        parent, _, leaf = name.rpartition(".")
+        setattr(layer.get_submodule(parent), leaf, merged)
+    return layer.to("cpu", torch.bfloat16).requires_grad_(False)
+
+
 MOMENTS = ("exp_avg", "exp_avg_sq")
 
 
@@ -286,8 +305,6 @@ def train(args):
     looped = {layer for layer, _ in plan if sum(index == layer for index, _ in plan) > 1}
     adapted = {int(n) for n in args.adapt_layers.split(",")} if args.adapt_layers \
         else (looped if args.pass_rank else set())
-    if adapted and args.save_weights:
-        raise SystemExit("saving is not supported with --pass-rank")
     count = {layer: sum(index == layer for index, _ in plan) for layer in adapted}
     for layer in adapted:
         add_pass_linears(physical[layer], count[layer], args.pass_rank)
@@ -402,11 +419,18 @@ def train(args):
     if args.save_weights:
         trained = [(layer, module.gate.detach().float().cpu() if isinstance(module, GatedPass) else gate)
                    for (layer, gate), module in zip(plan, passes)]
-        student.model.layers = physical
-        student.config.num_hidden_layers = depth
         for weight in weights:
             weight.requires_grad_(False)
+        if adapted:  # one stored layer per pass, with that pass's low-rank update and norms folded in
+            layers = [unfold(module) if layer in adapted else physical[layer]
+                      for (layer, _), module in zip(plan, passes)]
+            trained = [(position, gate) for position, (_, gate) in enumerate(trained)]
+        else:
+            layers = physical
+        for weight in weights:
             weight.data = weight.data.to(torch.bfloat16)
+        student.model.layers = nn.ModuleList(layers)
+        student.config.num_hidden_layers = len(layers)
         student.save_pretrained(args.save_weights)
         torch.save(trained, args.save_weights / "schedule.pt")
         print("saved", args.save_weights, flush=True)
