@@ -29,7 +29,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from experiments.prune_loop import layer_plan, linears, perplexity
+from experiments.prune_loop import linears, perplexity
 
 PROCESS_START = time.time()
 
