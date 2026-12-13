@@ -299,9 +299,10 @@ def train(args):
 
     if args.plan:
         plan = [tuple(item) for item in json.loads(args.plan.read_text())["plan"]]
-    else:  # dropped layers never run; looped layers run twice in a row, both gates starting at 1
-        plan = layer_plan(depth, {**{layer: (0.0,) for layer in dropped},
-                                  **{layer: (1.0, 1.0) for layer in repeated}})
+    else:  # dropped layers never run; looped layers run twice in a row
+        first_gate, second_gate = (float(g) for g in args.loop_gates.split(","))
+        plan = [(layer, gate) for layer in range(depth) if layer not in dropped
+                for gate in ((first_gate, second_gate) if layer in repeated else (1.0,))]
     looped = {layer for layer, _ in plan if sum(index == layer for index, _ in plan) > 1}
     adapted = {int(n) for n in args.adapt_layers.split(",")} if args.adapt_layers \
         else (looped if args.pass_rank else set())
@@ -478,6 +479,8 @@ def main():
     parser.add_argument("--plan", type=Path, help="extra-*.json whose looped schedule to train")
     parser.add_argument("--drop-layers", help="layers to leave out, e.g. 9,11,13 (without --plan)")
     parser.add_argument("--loop-layers", help="layers to run twice in a row (without --plan)")
+    parser.add_argument("--loop-gates", default="1,1", help="starting gates of the two passes of --loop-layers; "
+                        "a second gate of 0 starts the model exactly as it is without the loop")
     parser.add_argument("--fold", action="store_true", help="with --drop-layers, --loop-layers and --pass-rank: "
                         "start each looped layer's second pass from the dropped layer paired with it")
     parser.add_argument("--tag")
