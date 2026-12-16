@@ -296,7 +296,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("results/ouro-tta"))
     parser.add_argument("--gsm8k", type=Path, help="directory with the GSM8K parquet files")
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     if args.stage == "fit":
         return fit(args)
