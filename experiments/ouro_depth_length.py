@@ -9,6 +9,7 @@ the cut, or after the model's own </think>, the same short prefix asks for the b
   prepare  (login node) choose training questions of GSM8K and MATH.
   think    generate reasoning traces; interrupted traces are saved and continued by the next job.
   answer   ask for the final answer after every budget.
+  check    recompute greedy traces in one pass and count tokens that are still the top choice.
 """
 
 from __future__ import annotations
@@ -156,7 +157,7 @@ def read(path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["prepare", "think", "answer"])
+    parser.add_argument("stage", choices=["prepare", "think", "answer", "check"])
     parser.add_argument("--model")
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--name", default="greedy", help="prefix of the output files")
@@ -198,7 +199,26 @@ def main():
     for depth in args.depths:
         path = args.work / f"{args.name}-think-{depth}.jsonl"
         traces, longest = read(path), args.budget // depth
-        if args.stage == "think":
+        if args.stage == "check":
+            same = total = 0
+            for key, trace in list(traces.items())[:12]:
+                prompt = prompts[key.split("/")[0]]
+                ids = torch.tensor([prompt + trace["tokens"]], device="cuda")
+                with torch.no_grad():
+                    body = model.model
+                    state, place = body.embed_tokens(ids), torch.arange(ids.shape[1], device="cuda")[None]
+                    rotary = body.rotary_emb(state, place)
+                    for loop in range(depth):
+                        for layer in body.layers:
+                            state = layer(state, attention_mask=None, position_ids=place, past_key_value=None,
+                                          use_cache=False, cache_position=None, position_embeddings=rotary,
+                                          current_ut=loop)
+                        state = body.norm(state)
+                    top = model.lm_head(state[0, len(prompt) - 1:-1]).argmax(-1)
+                same += (top == ids[0, len(prompt):]).sum().item()
+                total += len(top)
+            print(f"check depth {depth}: {same}/{total} = {same / max(total, 1):.4f}", flush=True)
+        elif args.stage == "think":
             requests = []
             for sample in range(args.samples):
                 for name, ids in prompts.items():
