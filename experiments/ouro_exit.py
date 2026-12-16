@@ -12,6 +12,11 @@ loops k+1..4, they get the ones from loop k. Weights are never changed.
 
 A policy is full4, fixedK, learnedC (C = loss a further loop must save), topP (stop at top
 probability P) or nativeQ (stop when Ouro's own cumulative exit probability passes Q).
+
+With the prefix "defer-" a token is still written early, but its missing loops are run later, in one
+batch with the next token that goes as deep. Every key and value is then exact: the total work is
+that of four loops and what falls is the number of loops run one after another. nll and gsm8k
+compute the same result directly (``run``); speed really defers (``decode_deferred``).
 """
 
 from __future__ import annotations
@@ -89,6 +94,8 @@ def fit(args):
 class Policy:
     def __init__(self, name, work):
         self.name, self.loops, self.kind = name, LOOPS, None
+        self.defer = name.startswith("defer-")
+        name = name.removeprefix("defer-")
         if name.startswith("fixed"):
             self.loops = int(name[5:])
         elif name != f"full{LOOPS}":
@@ -149,11 +156,12 @@ def run(model, ids, position, mask, cache, policy, finished=None):
     used = torch.zeros_like(ids)
     signals = {name: [] for name in ("top", "entropy", "gate", "kl", "change")}
     before = None
+    read = state
     for loop in range(policy.loops):
-        if not active.any():
+        if not active.any() and not policy.defer:
             cache.carry(loop)
             continue
-        cache.active = active if policy.kind else None
+        cache.active = active if policy.kind and not policy.defer else None
         new = state
         for layer in body.layers:
             new = layer(new, attention_mask=mask, position_ids=position, past_key_value=cache, use_cache=True,
@@ -169,12 +177,13 @@ def run(model, ids, position, mask, cache, policy, finished=None):
             signals["kl"].append(p.new_zeros(p.shape[:2]) if before is None else (p * (logp - before)).sum(-1))
             signals["change"].append((new - state).float().norm(dim=-1) / state.float().norm(dim=-1))
             before = logp
-        state = torch.where(active[..., None], new, state)
+        read = torch.where(active[..., None], new, read)
+        state = new if policy.defer else read
         if policy.kind and loop < policy.loops - 1:
             active = active & ~policy.stop(signals, loop + 1)
             if finished is not None:
                 active = active & ~finished[:, None]
-    return state, used
+    return read, used
 
 
 def nll(args, model, policy):
@@ -264,10 +273,105 @@ def gsm8k(args, model, policy):
             "completions": [r["completion"] for r in result["records"][:20]]}
 
 
+class DeferCache:
+    """Keys and values per loop and layer for one text; every loop may have seen fewer tokens."""
+
+    def __init__(self, layers, capacity):
+        self.layers, self.capacity, self.buffers, self.length = layers, capacity, {}, [0] * LOOPS
+
+    def update(self, keys, values, slot, _=None):
+        if slot not in self.buffers:
+            shape = (*keys.shape[:2], self.capacity, keys.shape[3])
+            self.buffers[slot] = keys.new_empty(shape), values.new_empty(shape)
+        start = self.length[slot // self.layers]
+        end = start + keys.shape[2]
+        for buffer, new in zip(self.buffers[slot], (keys, values)):
+            buffer[:, :, start:end] = new
+        return tuple(buffer[:, :, :end] for buffer in self.buffers[slot])
+
+
+@torch.no_grad()
+def decode_deferred(model, ids, tokens, policy):
+    """Greedy tokens, loops run one after another per token, and seconds, for one prompt."""
+    body, width = model.model, len(ids)
+    cache = DeferCache(len(body.layers), width + tokens)
+    position = torch.arange(width + tokens, device=ids.device)[None]
+
+    def step(loop, x, places):
+        """Run one loop on the waiting tokens; they directly follow what this loop has seen."""
+        start, count = cache.length[loop], x.shape[1]
+        mask = None
+        if count > 1 and start:
+            mask = torch.ones(count, start + count, dtype=torch.bool, device=x.device).tril(start)[None, None]
+        rotary = body.rotary_emb(x, places)
+        new = x
+        for layer in body.layers:
+            new = layer(new, attention_mask=mask, position_ids=places, past_key_value=cache, use_cache=True,
+                        cache_position=None, position_embeddings=rotary, current_ut=loop)
+        cache.length[loop] += count
+        return body.norm(new)
+
+    state = body.embed_tokens(ids[None])
+    for loop in range(LOOPS):
+        state = step(loop, state, position[:, :width])
+    token = model.lm_head(state[:, -1:]).argmax(-1)
+    written, used, waiting = [token], [], [None] * LOOPS  # waiting[k]: states that still need loop k
+    torch.cuda.synchronize()
+    started = time.time()
+    for _ in range(tokens - 1):
+        x = body.embed_tokens(token)
+        signals, before = {name: [] for name in ("top", "entropy", "gate", "kl", "change")}, None
+        for loop in range(LOOPS):
+            batch = x if waiting[loop] is None else torch.cat([waiting[loop], x], 1)
+            waiting[loop] = None
+            start = cache.length[loop]
+            new = step(loop, batch, position[:, start:start + batch.shape[1]])
+            if batch.shape[1] > 1 and loop + 1 < LOOPS:  # the older tokens now wait for the next loop
+                older = new[:, :-1]
+                waiting[loop + 1] = older if waiting[loop + 1] is None else torch.cat([waiting[loop + 1], older], 1)
+            last = new[:, -1:]
+            logits = model.lm_head(last).float()
+            if loop + 1 < LOOPS:
+                logp = logits.log_softmax(-1)
+                p = logp.exp()
+                signals["top"].append(p.amax(-1))
+                signals["entropy"].append(-(p * logp).sum(-1))
+                signals["gate"].append(body.early_exit_gate(last).float().sigmoid()[..., 0])
+                signals["kl"].append(p.new_zeros(1, 1) if before is None else (p * (logp - before)).sum(-1))
+                signals["change"].append((last - x).float().norm(dim=-1) / x.float().norm(dim=-1))
+                before = logp
+            x = last
+            if loop + 1 < LOOPS and policy.stop(signals, loop + 1).item():
+                waiting[loop + 1] = x if waiting[loop + 1] is None else torch.cat([waiting[loop + 1], x], 1)
+                break
+        used.append(loop + 1)
+        token = logits.argmax(-1)
+        written.append(token)
+    torch.cuda.synchronize()
+    return torch.cat(written, 1)[0], used, time.time() - started
+
+
 def speed(args, model, policy):
     """Seconds per decoded token over 8 test texts, 512 tokens of prompt and 128 decoded."""
     full, times, loops = Policy(f"full{LOOPS}", args.work), [], []
+    same = []
     for number, ids in enumerate(torch.load(args.work / "depth-data.pt")["wiki"][-9:, :PREFIX].cuda()):
+        if policy.defer:
+            text, used, seconds = decode_deferred(model, ids, 128, policy)
+            plain = text[:1].tolist()  # the same policy with everything computed directly
+            cache = SkipCache(len(model.model.layers), PREFIX + 128)
+            position = torch.arange(PREFIX + 128, device=ids.device)[None]
+            run(model, ids[None], position[:, :PREFIX], None, cache, full)
+            cache.length = PREFIX
+            for n in range(127):
+                state, _ = run(model, text[None, n:n + 1], position[:, PREFIX + n:PREFIX + n + 1], None, cache, policy)
+                cache.length += 1
+                plain.append(model.lm_head(state).argmax(-1).item())
+            if number:
+                times.append(seconds / 127)
+                loops.append(sum(used) / 127)
+                same.append(sum(a == b for a, b in zip(plain, text.tolist())) / 128)
+            continue
         cache = SkipCache(len(model.model.layers), PREFIX + 128)
         position = torch.arange(PREFIX + 128, device=ids.device)[None]
         state, _ = run(model, ids[None], position[:, :PREFIX], None, cache, policy if not policy.kind else full)
@@ -284,7 +388,8 @@ def speed(args, model, policy):
         if number:  # the first text only warms up
             times.append((time.time() - started) / 127)
             loops.append(total / 127)
-    return {"seconds_per_token": sorted(times)[len(times) // 2], "loops": sum(loops) / len(loops)}
+    return {"seconds_per_token": sorted(times)[len(times) // 2], "loops": sum(loops) / len(loops),
+            **({"agrees_with_direct_computation": sum(same) / len(same)} if same else {})}
 
 
 def main():
