@@ -1,0 +1,67 @@
+loss by loops
+wiki [3.9117, 2.4762, 2.1912, 2.17, 2.2281, 2.2083, 2.2099, 2.2227] acc [0.446, 0.515, 0.534, 0.536, 0.526, 0.529, 0.528, 0.525]
+code [2.2105, 1.2763, 0.9658, 0.9339, 0.9745, 0.9649, 0.9669, 0.9764] acc [0.687, 0.753, 0.778, 0.782, 0.774, 0.776, 0.776, 0.773]
+math-web [2.8102, 1.8306, 1.5855, 1.5531, 1.5907, 1.5852, 1.5917, 1.6031] acc [0.568, 0.624, 0.643, 0.647, 0.641, 0.642, 0.641, 0.638]
+papers [3.2432, 2.106, 1.9083, 1.8916, 1.9201, 1.9159, 1.9191, 1.9261] acc [0.508, 0.566, 0.579, 0.582, 0.577, 0.579, 0.578, 0.577]
+variants (a=-.5,-.25,.25,.5,1 | T=.8,.9,1.1,1.25) gain over loop4
+wiki [-0.0029, 0.0003, -0.0037, -0.0107, -0.0347, -0.0981, -0.0239, -0.0178, -0.1113]
+code [-0.0056, -0.0007, -0.0031, -0.0097, -0.0336, -0.0432, -0.01, -0.0105, -0.063]
+math-web [-0.0052, -0.0004, -0.0034, -0.0105, -0.0363, -0.0674, -0.0161, -0.0137, -0.0839]
+papers [-0.0029, -0.0002, -0.0024, -0.0072, -0.0245, -0.0846, -0.0205, -0.0159, -0.0989]
+wiki 4 best loops per doc [0, 0, 9, 119] oracle gain 0.0003 prefix-chosen gain -0.00064
+wiki 8 best loops per doc [0, 0, 9, 115, 3, 0, 1, 0] oracle gain 0.00055 prefix-chosen gain -0.00108
+wiki token oracle 1-4 2.0067 share best at [0.129, 0.253, 0.246, 0.372]
+wiki native gate mean weights [0.039, 0.141, 0.35, 0.469] prob mix by native gate gain 0.0013
+code 4 best loops per doc [0, 0, 9, 119] oracle gain 0.00034 prefix-chosen gain -0.00043
+code 8 best loops per doc [0, 0, 9, 114, 0, 3, 2, 0] oracle gain 0.00055 prefix-chosen gain -0.0005
+code token oracle 1-4 0.8389 share best at [0.13, 0.216, 0.242, 0.412]
+code native gate mean weights [0.096, 0.171, 0.305, 0.428] prob mix by native gate gain -0.0001
+math-web 4 best loops per doc [0, 0, 3, 125] oracle gain 0.00014 prefix-chosen gain -0.00015
+math-web 8 best loops per doc [0, 0, 3, 118, 3, 4, 0, 0] oracle gain 0.00025 prefix-chosen gain -0.00074
+math-web token oracle 1-4 1.4206 share best at [0.147, 0.232, 0.243, 0.379]
+math-web native gate mean weights [0.063, 0.153, 0.324, 0.459] prob mix by native gate gain 0.0002
+papers 4 best loops per doc [0, 0, 9, 119] oracle gain 0.00033 prefix-chosen gain -0.00127
+papers 8 best loops per doc [0, 0, 9, 117, 1, 1, 0, 0] oracle gain 0.00034 prefix-chosen gain -0.00213
+papers token oracle 1-4 1.7422 share best at [0.154, 0.254, 0.227, 0.365]
+papers native gate mean weights [0.055, 0.16, 0.346, 0.439] prob mix by native gate gain 0.0002
+global prob mix 4 [0.0, 0.0, 0.118, 0.882]
+   wiki gain global 0.0008 domain weights 0.0009 doc weights 0.0007 other doc's weights 0.0008
+   code gain global 0.0002 domain weights 0.0002 doc weights 0.0002 other doc's weights 0.0
+   math-web gain global 0.0003 domain weights 0.0004 doc weights 0.0003 other doc's weights 0.0002
+   papers gain global 0.0005 domain weights 0.0005 doc weights 0.0003 other doc's weights 0.0003
+global prob mix 8 [0.0, 0.0, 0.137, 0.739, 0.032, 0.03, 0.033, 0.03]
+   wiki gain global 0.0017 domain weights 0.0018 doc weights 0.0017 other doc's weights 0.0017
+   code gain global 0.0006 domain weights 0.0007 doc weights 0.0009 other doc's weights 0.0005
+   math-web gain global 0.0007 domain weights 0.0008 doc weights 0.0008 other doc's weights 0.0006
+   papers gain global 0.0013 domain weights 0.0012 doc weights 0.0011 other doc's weights 0.0011
+soft constant gain per domain [0.0007, 0.0002, 0.0003, 0.0004] mean 0.0004 se 8e-05
+soft gate gain per domain [0.0021, 0.0009, 0.0012, 0.0011] mean 0.0013 se 0.00013
+fixed loss [3.0439, 1.9223, 1.6627, 1.6371] acc [0.5523, 0.6148, 0.6335, 0.6364]
+learned 0.003 3.704 1.6375 0.6364 | fixed line at same cost 1.6447
+learned 0.01 2.893 1.641 0.6364 | fixed line at same cost 1.6905
+learned 0.02 2.662 1.6439 0.6362 | fixed line at same cost 1.7504
+learned 0.04 2.259 1.6546 0.6347 | fixed line at same cost 1.855
+learned 0.08 2.001 1.6692 0.6326 | fixed line at same cost 1.922
+learned 0.15 1.788 1.6926 0.6288 | fixed line at same cost 2.1601
+top prob 0.5 2.347 1.6817 0.6321 | line 1.8322
+top prob 0.7 2.664 1.6599 0.6352 | line 1.7499
+top prob 0.8 2.818 1.6523 0.6356 | line 1.71
+top prob 0.9 3.011 1.6453 0.6361 | line 1.6624
+top prob 0.95 3.161 1.6413 0.6363 | line 1.6586
+top prob 0.98 3.335 1.6389 0.6364 | line 1.6542
+top prob 0.99 3.452 1.6382 0.6364 | line 1.6512
+top prob 0.999 3.778 1.6372 0.6364 | line 1.6428
+KL 0.3 2.608 1.7309 0.6296 | line 1.7645
+KL 0.1 2.839 1.6509 0.6353 | line 1.7045
+KL 0.05 3.026 1.6421 0.6362 | line 1.6621
+KL 0.02 3.276 1.6395 0.6364 | line 1.6557
+KL 0.01 3.428 1.6384 0.6364 | line 1.6518
+KL 0.003 3.622 1.6375 0.6365 | line 1.6468
+KL 0.001 3.762 1.6372 0.6365 | line 1.6432
+native exit cdf 0.3 2.741 1.6457 0.6357 | line 1.7299
+native exit cdf 0.5 3.28 1.6397 0.6362 | line 1.6556
+native exit cdf 0.6 3.555 1.6382 0.6364 | line 1.6485
+native exit cdf 0.7 3.773 1.6373 0.6364 | line 1.6429
+native exit cdf 0.8 4.0 1.6371 0.6364 | line 1.6371
+native exit cdf 0.9 4.0 1.6371 0.6364 | line 1.6371
+native exit cdf 0.95 4.0 1.6371 0.6364 | line 1.6371
