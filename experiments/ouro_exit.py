@@ -13,7 +13,7 @@ loops k+1..4, they get the ones from loop k. Weights are never changed.
 A policy is full4, fixedK, learnedC (C = loss a further loop must save), topP (stop at top
 probability P) or nativeQ (stop when Ouro's own cumulative exit probability passes Q).
 
-With the prefix "defer-" a token is still written early, but its missing loops are run later, in one
+The suffix "@2" forbids stopping before loop 2. With the prefix "defer-" a token is still written early, but its missing loops are run later, in one
 batch with the next token that goes as deep. Every key and value is then exact: the total work is
 that of four loops and what falls is the number of loops run one after another. nll and gsm8k
 compute the same result directly (``run``); speed really defers (``decode_deferred``).
@@ -95,7 +95,8 @@ class Policy:
     def __init__(self, name, work):
         self.name, self.loops, self.kind = name, LOOPS, None
         self.defer = name.startswith("defer-")
-        name = name.removeprefix("defer-")
+        name, _, floor = name.removeprefix("defer-").partition("@")
+        self.floor = int(floor or 1)
         if name.startswith("fixed"):
             self.loops = int(name[5:])
         elif name != f"full{LOOPS}":
@@ -108,6 +109,8 @@ class Policy:
                     self.nets[k].load_state_dict(state)
 
     def stop(self, signals, k):
+        if k < self.floor:
+            return torch.zeros_like(signals["top"][0], dtype=torch.bool)
         if self.kind == "learned":
             return self.nets[k](features(signals, k)) < 0
         if self.kind == "top":
