@@ -236,14 +236,17 @@ def check(args, store):
         a, b = (model.lm_head(run(model, x, phi.expand(4, 4))[:, PREFIX - 1]) for x in (ids, other))
         result["max_first_token_change_when_suffix_changes"] = (a - b).abs().max().item()
     _, grad = gradient(model, ids.cpu(), zero.cpu(), "prefix")
-    numeric = torch.zeros(4, 4)
-    with torch.no_grad():
-        for k in range(4):
-            step = torch.zeros(4, 4).cuda()
-            step[:, k] = 0.01
-            numeric[:, k] = ((nll(model, ids, step, 1, PREFIX) - nll(model, ids, -step, 1, PREFIX)) / 0.02).cpu()
-    result["gradient"], result["finite_difference"] = grad.tolist(), numeric.tolist()
-    result["worst_gradient_error"] = (grad - numeric).abs().max().item()
+    result["gradient"], result["finite_difference"], result["worst_gradient_error"] = grad.tolist(), {}, {}
+    for size in (0.01, 0.003, 0.001):  # smaller steps trade curvature for rounding error
+        numeric = torch.zeros(4, 4)
+        with torch.no_grad():
+            for k in range(4):
+                step = torch.zeros(4, 4).cuda()
+                step[:, k] = size
+                numeric[:, k] = ((nll(model, ids, step, 1, PREFIX) - nll(model, ids, -step, 1, PREFIX))
+                                 / (2 * size)).cpu()
+        result["finite_difference"][str(size)] = numeric.tolist()
+        result["worst_gradient_error"][str(size)] = (grad - numeric).abs().amax(0).tolist()
     torch.save(result, args.work / "check.pt")
     print(json.dumps(result, indent=1), flush=True)
 
