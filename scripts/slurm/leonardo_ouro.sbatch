@@ -18,4 +18,4 @@ export PYTHONPATH=$S/envs/ouro-overlay:$R
 cd "$R"
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) args=$*"
 exec "$S/envs/prune-loop-py311/bin/python" -u -m "${OURO_MODULE:-experiments.ouro_tta}" "$@" \
-    --model "$S/models/Ouro-1.4B" --work "$S/ouro-tta/work"
+    --model "$S/models/${OURO_MODEL:-Ouro-1.4B}" --work "${OURO_WORK:-$S/ouro-tta/work}"
