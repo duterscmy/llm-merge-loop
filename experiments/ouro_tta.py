@@ -94,6 +94,19 @@ def load(args, dtype=torch.float32):
     return model.requires_grad_(False)
 
 
+class KeyValues:
+    """Keys and values per (loop, layer). The official cache class does not load on transformers 4.54."""
+
+    def __init__(self):
+        self.slots = {}
+
+    def update(self, keys, values, slot, _):
+        if slot in self.slots:
+            keys, values = (torch.cat([old, new], 2) for old, new in zip(self.slots[slot], (keys, values)))
+        self.slots[slot] = keys, values
+        return keys, values
+
+
 def rms(x):
     return x.float().pow(2).mean(-1, keepdim=True).sqrt()
 
@@ -214,7 +227,7 @@ def check(args, store):
         # One prefill and one token at a time against a single full pass, with a non-zero phi.
         phi = torch.tensor([[-0.03, 0.02, 0.03, 0.01]]).cuda()
         whole = model.lm_head(run(model, ids[:1, :80], phi))
-        cache = new_cache(model)
+        cache = KeyValues()
         parts = [run(model, ids[:1, :64], phi, cache)]
         parts += [run(model, ids[:1, n:n + 1], phi, cache, n) for n in range(64, 80)]
         result["max_logit_difference_with_cache"] = (model.lm_head(torch.cat(parts, 1)) - whole).abs().max().item()
@@ -308,12 +321,6 @@ def test(args, store):
             store(f"test-{name}-{i}", lambda: suffix(model, ids[i:i + 128], phi[i:i + 128]))
 
 
-def new_cache(model):
-    import sys
-
-    return sys.modules[type(model).__module__].UniversalTransformerCache(4 * model.config.num_hidden_layers)
-
-
 def cost(args, store):
     """bf16, one document at a time: time to the first token, then greedy decoding."""
     ids = torch.load(args.work / "data.pt")["dev"][:9, :PREFIX]
@@ -328,7 +335,7 @@ def cost(args, store):
                 if adapt else None
             calibrated = torch.cuda.max_memory_allocated()
             with torch.no_grad():
-                cache = new_cache(model)
+                cache = KeyValues()
                 token = model.lm_head(run(model, x, phi, cache)[:, -1:]).argmax(-1)
                 token.item()
                 first, marks = time.time() - started, {}
