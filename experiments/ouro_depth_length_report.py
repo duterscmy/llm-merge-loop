@@ -89,6 +89,8 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("name")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--samples", type=int, default=0,
+                        help="use only the first samples; needed when later ones are missing, as long traces finish last")
     args = parser.parse_args()
     questions = {q["id"]: q for q in json.loads((args.work / "questions.json").read_text())}
     score, length, finished = {}, {}, {}  # [depth][budget][question] -> list over samples
@@ -105,6 +107,8 @@ def main():
         finished[depth] = {b: [] for b in BUDGETS}
         for key in sorted(answers, key=lambda k: (k.split("/")[0], int(k.split("/")[1]))):
             name, full = key.split("/")[0], max(answers[key])
+            if args.samples and int(key.split("/")[1]) >= args.samples:
+                continue
             done = traces[key]["finished"]
             for b in BUDGETS:
                 cut = min(b // depth, full)
@@ -114,7 +118,7 @@ def main():
                 score[depth][b][name].append(memo[pair])
                 length[depth][b][name].append(cut)
                 finished[depth][b].append(done and cut == full)
-    out = {"budgets": {}, "choice": {}}
+    out = {"budgets": {}, "pairs": {}, "choice": {}}
     for group in ("all", "gsm8k", "math"):
         names = [q for q in questions if group == "all" or q.startswith(group)]
         print(f"\n== {group}: {len(names)} questions")
@@ -128,6 +132,12 @@ def main():
                       f"tokens {used / depth:6.0f}, loops used {used:6.0f}, n {len(have)}")
                 out["budgets"][f"{group}/{b}/{depth}"] = {"accuracy": mean(per), "interval": [low, high],
                                                           "loops_used": used, "questions": len(have)}
+        for b in BUDGETS:  # the same questions at two depths
+            for x, y in ((2, 4), (2, 3), (3, 4)):
+                per = [mean(score[x][b][q]) - mean(score[y][b][q]) for q in names]
+                low, high = interval(per)
+                print(f"budget {b:5d}: depth {x} minus depth {y}: {mean(per):+.3f} [{low:+.3f}, {high:+.3f}]")
+                out["pairs"][f"{group}/{b}/{x}-{y}"] = {"gain": mean(per), "interval": [low, high]}
         samples = min((len(v) for d in score for v in score[d][BUDGETS[0]].values()), default=0)
         if samples < 4:
             continue
@@ -147,7 +157,28 @@ def main():
             ceiling = mean(max(mean(score[d][b][q]) for d in depths) for q in names)
             print(f"budget {b:5d}: depth per question minus one depth {tops}: {mean(rows):+.3f} "
                   f"[{low:+.3f}, {high:+.3f}]   (in hindsight, inflated: {ceiling:.3f})")
-            out["choice"][f"{group}/{b}"] = {"gain": mean(rows), "interval": [low, high], "common": tops}
+            # the same with all other samples to choose from and one to score on
+            single = [0.0] * len(names)
+            for s in range(samples):
+                rest = {d: [mean(v for j, v in enumerate(score[d][b][q]) if j != s) for q in names] for d in depths}
+                common = max(depths, key=lambda d: mean(rest[d]))
+                for i, q in enumerate(names):
+                    best = max(depths, key=lambda d: (rest[d][i], d == common))
+                    single[i] += (score[best][b][q][s] - score[common][b][q][s]) / samples
+            one = interval(single)
+            # spread of the true difference between two depths over questions, sampling noise removed
+            spread = {}
+            for x, y in ((2, 4), (2, 3), (3, 4)):
+                per = [mean(score[x][b][q]) - mean(score[y][b][q]) for q in names]
+                noise = mean(sum(mean(score[d][b][q]) * (1 - mean(score[d][b][q])) for d in (x, y)) / (samples - 1)
+                             for q in names)
+                total = sum((v - mean(per)) ** 2 for v in per) / (len(per) - 1)
+                spread[f"{x}-{y}"] = [total, noise]
+            print(f"    leaving one sample out: {mean(single):+.3f} [{one[0]:+.3f}, {one[1]:+.3f}]; variance of the "
+                  "difference (seen, expected from noise): "
+                  + ", ".join(f"{k} {v[0]:.3f} {v[1]:.3f}" for k, v in spread.items()))
+            out["choice"][f"{group}/{b}"] = {"gain": mean(rows), "interval": [low, high], "common": tops,
+                                             "leave_one_out": [mean(single), *one], "variance_seen_noise": spread}
     print("\nended by itself:", {d: {b: round(mean(v), 2) for b, v in finished[d].items()} for d in finished})
     if args.json:
         args.json.write_text(json.dumps(out, indent=1) + "\n")
