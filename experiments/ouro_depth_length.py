@@ -86,7 +86,8 @@ class Pool:
 
 def forward(model, ids, position, mask, pool, depth, rule=None):
     """Next-token logits. With rule = (base, threshold, temperature) a token uses loop ``base`` unless the
-    entropy there is above the threshold; then it uses the last loop. All loops run for every token, so
+    entropy there is above the threshold; then it uses the last loop. A fourth item changes who goes deeper:
+    "low" (entropy below the threshold) or "random" (each token with probability = threshold). All loops run for every token, so
     keys and values stay exact. Returns the logits and which rows went deeper."""
     body = model.model
     state = body.embed_tokens(ids)
@@ -101,7 +102,14 @@ def forward(model, ids, position, mask, pool, depth, rule=None):
     logits = model.lm_head(state[:, -1]).float()
     if not rule:
         return logits, None
-    deeper = torch.special.entr((early / rule[2]).softmax(-1)).sum(-1) > rule[1]
+    entropy = torch.special.entr((early / rule[2]).softmax(-1)).sum(-1)
+    kind = rule[3] if len(rule) > 3 else "high"
+    if kind == "high":
+        deeper = entropy > rule[1]
+    elif kind == "low":
+        deeper = entropy < rule[1]
+    else:
+        deeper = torch.rand(entropy.shape, device=entropy.device) < rule[1]
     return torch.where(deeper[:, None], logits, early), deeper
 
 

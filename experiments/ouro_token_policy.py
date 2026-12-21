@@ -2,7 +2,9 @@
 """Does looping more only where the model hesitates pay off? Ouro-1.4B-Thinking, frozen.
 
 Groups: every token 2 loops ("2"), every token 3 loops ("3"), or 2 loops and 4 where the entropy after loop 2
-is above a threshold fixed on other questions ("mix"). All traces may reach the same number of tokens, so the
+is above a threshold fixed on other questions ("mix"). Controls with the same share of deeper tokens (18.1%, as
+measured for "mix"): a random choice ("rand") and the most confident tokens ("anti": entropy below its 0.181
+quantile on the same older questions, 6.41e-6). All traces may reach the same number of tokens, so the
 groups are compared at equal length (is the choice better?) and at equal loops (is it worth the compute?).
 "mix" gets exact keys and values of all loops without paying for them, which favours it.
 
@@ -23,13 +25,14 @@ from pathlib import Path
 
 TOKENS, BUDGETS = (512, 1024), (1024, 2048)
 BASE, DEEP, TEMPERATURE = 2, 4, 0.7
+CHOSEN = {"mix": "high", "rand": "random", "anti": "low"}  # groups where tokens choose between BASE and DEEP
 
 
 def costs(group, deeper, count):
     """Loops spent after each token."""
     total, out = 0, []
     for i in range(count):
-        total += (DEEP if deeper[i] else BASE) if group == "mix" else int(group)
+        total += (DEEP if deeper[i] else BASE) if group in CHOSEN else int(group)
         out.append(total)
     return out
 
@@ -135,7 +138,7 @@ def gpu(args):
         print("check passed" if good else "check FAILED", flush=True)
         raise SystemExit(not good)
 
-    group, rule = args.group, (BASE, args.threshold, TEMPERATURE) if args.group == "mix" else None
+    group, rule = args.group, (BASE, args.threshold, TEMPERATURE, CHOSEN[args.group]) if args.group in CHOSEN else None
     depth = DEEP if rule else int(group)
     path, out, longest = args.work / f"think-{group}.jsonl", args.work / f"answer-{group}.jsonl", max(TOKENS)
     traces, requests = read(path), []
@@ -181,7 +184,7 @@ def gpu(args):
 def report(args):
     from experiments.ouro_depth_length_report import interval, mean, read, same
 
-    questions, score, spent, length, ended, deep = {}, {}, {}, {}, {}, []
+    questions, score, spent, length, ended, deep = {}, {}, {}, {}, {}, defaultdict(list)
     for work in args.batches:
         questions.update({q["id"]: q for q in json.loads((work / "questions.json").read_text())})
     limits = [f"tokens {n}" for n in TOKENS] + [f"loops {b}" for b in BUDGETS]
@@ -194,7 +197,7 @@ def report(args):
                 name, tokens = key.split("/")[0], trace["tokens"]
                 body = len(tokens) - (trace["tokens"][-1] in args.ends)
                 ended[group].append(body < len(tokens))
-                deep += trace["deeper"]
+                deep[group] += trace["deeper"]
                 total = costs(group, trace["deeper"], body)
                 for limit, cut in cuts(group, trace["deeper"], body).items():
                     score[group][limit][name].append(same(answers[f"{key}/{cut}"]["answer"], questions[name]["target"]))
@@ -202,7 +205,7 @@ def report(args):
                     length[group][limit][name].append(cut)
         counts = {len(score[group][limits[0]][q]) for q in questions}
         assert len(counts) == 1 and 0 not in counts, (group, counts)
-    out = {"questions": len(questions), "deeper": mean(deep), "ended": {g: mean(v) for g, v in ended.items()},
+    out = {"questions": len(questions), "deeper": {g: mean(v) for g, v in deep.items() if v}, "ended": {g: mean(v) for g, v in ended.items()},
            "accuracy": {}, "differences": {}}
     print(json.dumps({k: v for k, v in out.items() if v != {}}))
     for part in ("all", "gsm8k", "math"):
@@ -215,7 +218,8 @@ def report(args):
                        "tokens": mean(mean(length[g][limit][q]) for q in names)}
                 out["accuracy"][f"{part}/{limit}/{g}"] = row
                 print(f"{limit:12s} {g:>4s}: {100 * row['accuracy']:.1f}%  {row['tokens']:.0f} tokens, {row['loops']:.0f} loops")
-            for a, b in (("mix", "2"), ("mix", "3"), ("3", "2")):
+            for a, b in (("mix", "2"), ("mix", "3"), ("3", "2"), ("rand", "2"), ("anti", "2"), ("mix", "rand"),
+                         ("mix", "anti"), ("rand", "anti")):
                 if a in per and b in per:
                     diff = [x - y for x, y in zip(per[a], per[b])]
                     low, high = interval(diff)
@@ -230,8 +234,9 @@ def main():
     parser.add_argument("stage", choices=["prepare", "check", "run", "report"])
     parser.add_argument("--model")
     parser.add_argument("--work", type=Path)
-    parser.add_argument("--group", choices=["2", "3", "mix"])
-    parser.add_argument("--threshold", type=float, default=0.638, help="0.8 quantile on the 128 older questions")
+    parser.add_argument("--group", choices=["2", "3", "mix", "rand", "anti"])
+    parser.add_argument("--threshold", type=float, default=0.638, help="0.8 quantile on the 128 older questions; "
+                        "rand: the probability; anti: 6.41e-6")
     parser.add_argument("--samples", type=int, default=2)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--memory", type=float, default=70, help="GB for keys and values")
