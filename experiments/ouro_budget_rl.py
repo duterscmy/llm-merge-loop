@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Reinforcement learning of Ouro-1.4B-Thinking for accuracy within a stated budget.
 
-Every token runs 2 loops. The prompt tells the model how many reasoning tokens it may write (--budgets). The
+Every token runs --depth loops (default 2). The prompt tells the model how many reasoning tokens it may write (--budgets). The
 reasoning is cut there, then the model is asked for the boxed answer exactly as in the evaluation
 (ouro_loop_distill.py sample). Reward: 1 if that answer is right, else 0.
 
@@ -9,6 +9,10 @@ GRPO without a KL term: per question --group traces at one budget, advantage = (
 one gradient step per batch (fully on-policy, so no ratio clipping is needed), loss averaged over all reasoning
 tokens of the batch. All weights are trained except embeddings and output layer, as in ouro_loop_distill.py.
 Runs on one or more GPUs with torchrun; each GPU samples its own questions and the gradients are summed.
+
+--engine vllm samples with vLLM 0.26.0 instead of our own decoding (run with the envs/vllm026 Python, see
+scripts/slurm/arrhenius_vllm.sbatch): every GPU gets its own vLLM engine in a child process that sees only that GPU,
+and after every step the new weights reach it through CUDA IPC handles (no copy through the CPU).
 
   train  python -m torch.distributed.run --nproc-per-node 4 -m experiments.ouro_budget_rl train ...
 Evaluation uses ouro_loop_distill.py sample --say-budget.
@@ -45,7 +49,9 @@ def main():
     parser.add_argument("--save-every", type=int, default=50)
     parser.add_argument("--lr", type=float, default=1e-6)
     parser.add_argument("--batch-tokens", type=int, default=9000)
-    parser.add_argument("--memory", type=float, default=40, help="GB for keys and values while sampling")
+    parser.add_argument("--memory", type=float, default=40, help="GB for keys and values while sampling (hf engine)")
+    parser.add_argument("--engine", choices=["hf", "vllm"], default="hf")
+    parser.add_argument("--vllm-share", type=float, default=0.55, help="vllm engine: share of GPU memory it may use")
     parser.add_argument("--minutes", type=float, default=200, help="stop and save after this")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--start", help="continue from this saved step folder (weights, and optimizer.pt if there)")
@@ -83,6 +89,8 @@ def main():
         say("warning: questions are reused", flush=True)
     rng = random.Random(args.seed)
     budget_of = [rng.choice(args.budgets) for _ in pool]
+    if args.engine == "vllm":  # before the trainer takes memory: vLLM sizes its cache from the free memory
+        llm, vllm_sample, vllm_push, vllm_check = start_vllm(args, pool, budget_of, prompt, ends, rank)
 
     weights_from = argparse.Namespace(model=args.start or args.model)
     policy = load(weights_from, torch.float32)
@@ -94,10 +102,15 @@ def main():
         from safetensors.torch import load_file
         policy.load_state_dict(load_file(Path(args.start) / "fp32.safetensors", device="cuda"))
         say("fp32 weights loaded", flush=True)
-    sampler = load(weights_from, torch.bfloat16)  # bf16 copy for decoding, refreshed after every step
-    copies = dict(sampler.named_parameters())
-    pairs = [(p, copies[n]) for n, p in policy.named_parameters()]
-    assert all(a.shape == b.shape for a, b in pairs) and len(pairs) == len(copies)
+    if args.engine == "hf":
+        sampler = load(weights_from, torch.bfloat16)  # bf16 copy for decoding, refreshed after every step
+        copies = dict(sampler.named_parameters())
+        pairs = [(p, copies[n]) for n, p in policy.named_parameters()]
+        assert all(a.shape == b.shape for a, b in pairs) and len(pairs) == len(copies)
+    elif args.start:
+        vllm_push(policy)
+    else:
+        vllm_check(policy)
     optimizer = torch.optim.AdamW(weights, lr=args.lr, weight_decay=0.0, betas=(0.9, 0.95), fused=True)
     if args.start and (Path(args.start) / "optimizer.pt").exists():
         optimizer.load_state_dict(torch.load(Path(args.start) / "optimizer.pt", map_location="cuda"))
@@ -162,20 +175,24 @@ def main():
             ids = prompt(q["question"], limit)
             for k in range(args.group):
                 requests.append({"key": (index, k), "ids": ids, "limit": limit, "prompt": ids})
-        traces = {}
-        longest = max(len(r["ids"]) for r in requests) + max(args.budgets) + 1
-        for r, tokens, _ in serve(sampler, requests, args.depth, longest, TEMPERATURE, stopped, far, args.memory * 1e9):
-            traces[r["key"]] = (r["prompt"], tokens)
-        asks = []
-        for key, (ids, tokens) in traces.items():
-            body = tokens[:-1] if stopped(tokens) else tokens
-            asks.append({"key": key, "ids": ids + body + suffix, "limit": 64})
-        asks.sort(key=lambda r: -len(r["ids"]))
-        reward = {key: 0.0 for key in traces}
-        for r, tokens, finished in serve(sampler, asks, args.depth, len(asks[0]["ids"]) + 65, 0.0, answered, far,
-                                         args.memory * 1e9):
-            if finished:
-                reward[r["key"]] = float(same(closed(tokenizer.decode(tokens)), pool[r["key"][0]]["target"]))
+        if args.engine == "vllm":
+            traces, reward = vllm_sample(mine, suffix, lambda text, index: float(same(closed(text), pool[index]["target"])))
+        else:
+            traces = {}
+            longest = max(len(r["ids"]) for r in requests) + max(args.budgets) + 1
+            for r, tokens, _ in serve(sampler, requests, args.depth, longest, TEMPERATURE, stopped, far,
+                                      args.memory * 1e9):
+                traces[r["key"]] = (r["prompt"], tokens)
+            asks = []
+            for key, (ids, tokens) in traces.items():
+                body = tokens[:-1] if stopped(tokens) else tokens
+                asks.append({"key": key, "ids": ids + body + suffix, "limit": 64})
+            asks.sort(key=lambda r: -len(r["ids"]))
+            reward = {key: 0.0 for key in traces}
+            for r, tokens, finished in serve(sampler, asks, args.depth, len(asks[0]["ids"]) + 65, 0.0, answered, far,
+                                             args.memory * 1e9):
+                if finished:
+                    reward[r["key"]] = float(same(closed(tokenizer.decode(tokens)), pool[r["key"][0]]["target"]))
         sampled = time.time() - tick
         # Group-relative advantages; groups where every trace scores the same give no signal.
         batch, stats = [], torch.zeros(10, device="cuda")
@@ -226,11 +243,14 @@ def main():
             bad = [n for n, p in policy.named_parameters() if not torch.isfinite(p).all()]
             if bad:
                 raise FloatingPointError(f"step {step}: weights not finite: {bad[:5]}")
-            for p32, p16 in pairs:
-                p16.copy_(p32)
-            bad = [n for n, p in sampler.named_parameters() if not torch.isfinite(p).all()]
-            if bad:
-                raise FloatingPointError(f"step {step}: bf16 copy not finite: {bad[:5]}")
+            if args.engine == "hf":
+                for p32, p16 in pairs:
+                    p16.copy_(p32)
+                bad = [n for n, p in sampler.named_parameters() if not torch.isfinite(p).all()]
+                if bad:
+                    raise FloatingPointError(f"step {step}: bf16 copy not finite: {bad[:5]}")
+        if args.engine == "vllm":
+            vllm_push(policy)
         s = stats.tolist()
         row = {"step": step, "reward": [s[0] / max(s[2], 1), s[1] / max(s[3], 1)],
                "tokens": [s[4] / max(s[2], 1), s[5] / max(s[3], 1)],
@@ -249,6 +269,109 @@ def main():
     if world > 1:
         dist.barrier()
         dist.destroy_process_group()
+
+
+def receive_weights(worker, names, handles):
+    """Runs inside the vLLM engine process: rebuild the trainer's tensors from their CUDA IPC handles (keyed by
+    the physical GPU, which has another index there) and load them into the model."""
+    import base64
+    import pickle
+
+    import torch
+    from torch.multiprocessing.reductions import rebuild_cuda_tensor
+
+    device = worker.device.index
+    uuid = str(torch.cuda.get_device_properties(device).uuid)
+    weights = []
+    for name, handle in zip(names, pickle.loads(base64.b64decode(handles))):
+        parts = list(handle[uuid])
+        parts[6] = device  # index 6 of reduce_tensor's arguments is the device index
+        weights.append((name, rebuild_cuda_tensor(*parts)))
+    loaded = worker.get_model().load_weights(weights)
+    torch.cuda.synchronize()
+    return len(loaded)
+
+
+def start_vllm(args, pool, budget_of, prompt, ends, rank):
+    """One vLLM engine for this GPU. Returns it, sample(question indices, answer suffix, score) -> (traces, reward)
+    in the same form as the hf engine, and push(policy) that loads the policy's weights into it."""
+    import base64
+    import pickle
+
+    import torch
+    from torch.multiprocessing.reductions import reduce_tensor
+    from vllm import LLM, SamplingParams
+    from vllm.inputs import TokensPrompt
+
+    os.environ["VLLM_ALLOW_INSECURE_SERIALIZATION"] = "1"  # our own pickled IPC handles, between our own processes
+    prompts = [prompt(q["question"], b) for q, b in zip(pool, budget_of)]
+    # The engine runs in a child process: let it see only this GPU, and not the torchrun variables, so that it sets
+    # up its own one-process group instead of joining ours.
+    saved = {k: os.environ.pop(k) for k in list(os.environ)
+             if k in ("RANK", "WORLD_SIZE", "LOCAL_RANK", "LOCAL_WORLD_SIZE", "GROUP_RANK", "ROLE_RANK", "ROLE_NAME",
+                      "GROUP_WORLD_SIZE", "ROLE_WORLD_SIZE", "MASTER_ADDR", "MASTER_PORT", "CUDA_VISIBLE_DEVICES")
+             or k.startswith("TORCHELASTIC_")}  # TORCHELASTIC_USE_AGENT_STORE would make it wait for torchrun's store
+    visible = saved.get("CUDA_VISIBLE_DEVICES")
+    local = int(saved.get("LOCAL_RANK", 0))
+    os.environ["CUDA_VISIBLE_DEVICES"] = visible.split(",")[local] if visible else str(local)
+    try:
+        llm = LLM(model=args.model, dtype="bfloat16", trust_remote_code=True, seed=args.seed * 1000 + rank,
+                  hf_overrides={"total_ut_steps": args.depth},
+                  max_model_len=max(map(len, prompts)) + max(args.budgets) + 64 + 8,
+                  gpu_memory_utilization=args.vllm_share, enable_prefix_caching=True)
+    finally:
+        del os.environ["CUDA_VISIBLE_DEVICES"]
+        os.environ.update(saved)
+    stop = sorted(ends)
+
+    def sample(mine, suffix, score):
+        inputs = [TokensPrompt(prompt_token_ids=prompts[i]) for i in mine]
+        params = [SamplingParams(n=args.group, temperature=TEMPERATURE, max_tokens=budget_of[i], stop_token_ids=stop,
+                                 skip_special_tokens=False) for i in mine]
+        traces = {}
+        for index, result in zip(mine, llm.generate(inputs, params, use_tqdm=False)):
+            for k, out in enumerate(result.outputs):
+                traces[(index, k)] = (prompts[index], list(out.token_ids))
+        keys = list(traces)
+        asks = []
+        for key in keys:
+            ids, tokens = traces[key]
+            body = tokens[:-1] if tokens and tokens[-1] in ends else tokens
+            asks.append(TokensPrompt(prompt_token_ids=ids + body + suffix))
+        answer = SamplingParams(temperature=0.0, max_tokens=64, stop_token_ids=stop, skip_special_tokens=False)
+        tokenizer = llm.get_tokenizer()
+        reward = {}
+        for key, result in zip(keys, llm.generate(asks, answer, use_tqdm=False)):
+            reward[key] = score(tokenizer.decode(list(result.outputs[0].token_ids)), key[0])
+        return traces, reward
+
+    def push(policy):
+        names, tensors = [], []
+        for name, p in policy.named_parameters():
+            names.append(name)
+            tensors.append(p.detach().to(torch.bfloat16).contiguous())
+        uuid = str(torch.cuda.get_device_properties(torch.cuda.current_device()).uuid)
+        handles = [{uuid: reduce_tensor(t)[1]} for t in tensors]
+        torch.cuda.synchronize()
+        loaded = llm.collective_rpc(receive_weights, args=(names, base64.b64encode(pickle.dumps(handles)).decode()))
+        llm.reset_prefix_cache()
+        if not pushes:
+            pushes.append(loaded)
+            print(f"rank {rank}: sent {len(names)} tensors, engine loaded {loaded}", flush=True)
+
+    pushes = []
+
+    def check(policy):
+        """Greedy decoding of one prompt before and after loading the policy's weights; with unchanged weights the
+        two must agree."""
+        ask = [TokensPrompt(prompt_token_ids=prompts[0])]
+        greedy = SamplingParams(temperature=0.0, max_tokens=48)
+        before = list(llm.generate(ask, greedy, use_tqdm=False)[0].outputs[0].token_ids)
+        push(policy)
+        after = list(llm.generate(ask, greedy, use_tqdm=False)[0].outputs[0].token_ids)
+        print(f"rank {rank}: greedy tokens equal after loading weights: {before == after}", flush=True)
+
+    return llm, sample, push, check
 
 
 if __name__ == "__main__":

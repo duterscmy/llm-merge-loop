@@ -87,9 +87,12 @@ def prepare(args):
 # ---------------------------------------------------------------- model
 
 def load(args, dtype=torch.float32):
-    from transformers import AutoModelForCausalLM
+    from transformers import AutoConfig, AutoModelForCausalLM
 
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype, trust_remote_code=True,
+    config = AutoConfig.from_pretrained(args.model, trust_remote_code=True)
+    if not hasattr(config, "pad_token_id"):  # newer transformers (5.27, in envs/vllm026) no longer give a default
+        config.pad_token_id = None
+    model = AutoModelForCausalLM.from_pretrained(args.model, config=config, torch_dtype=dtype, trust_remote_code=True,
                                                  attn_implementation="sdpa").cuda().eval()
     return model.requires_grad_(False)
 

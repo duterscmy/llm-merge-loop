@@ -12,6 +12,7 @@
 #       --implementation cp --only-binary=:all: vllm==0.26.0
 # and run with the Python 3.12 of the opsa-slime environment, with -S so that none of its packages load. Submit from the repository root.
 # Usage: OURO_MODULE=experiments.ouro_vllm sbatch -J name -t 00:30:00 scripts/slurm/arrhenius_vllm.sbatch sample ...
+# Several GPUs (torchrun): OURO_GPUS=4 sbatch --gres=gpu:4 --cpus-per-task=64 ...
 set -eo pipefail
 R=$SLURM_SUBMIT_DIR
 cd "$R"
@@ -26,4 +27,9 @@ PY=$HOME/miniconda3/envs/opsa-slime/bin/python3.12
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) args=$*"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 MODEL=${OURO_MODEL:-$R/../opsa/models/Ouro-1.4B-Thinking}
+if [[ ${OURO_GPUS:-1} -gt 1 ]]; then
+    # torchrun's own workers would start Python without -S, so hand it the whole command with --no-python.
+    exec $PY -S -u -m torch.distributed.run --standalone --nproc-per-node "$OURO_GPUS" --no-python \
+        $PY -S -u -m "${OURO_MODULE:-experiments.ouro_vllm}" "$@" --model "$MODEL" --work "$R/checkpoints/ouro-stage0"
+fi
 exec $PY -S -u -m "${OURO_MODULE:-experiments.ouro_vllm}" "$@" --model "$MODEL" --work "$R/checkpoints/ouro-stage0"
