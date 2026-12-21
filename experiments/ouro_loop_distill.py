@@ -64,8 +64,10 @@ def setup(args):
     tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
     ends = {tokenizer.convert_tokens_to_ids(t) for t in ("</think>", "<|im_end|>", "<|endoftext|>")}
 
-    def prompt(question):
-        return tokenizer(tokenizer.apply_chat_template([{"role": "user", "content": question + ASK}], tokenize=False,
+    def prompt(question, budget=None):
+        """With a budget, the prompt also states how many reasoning tokens the model may write."""
+        text = question + ASK + (f" Keep your thinking within {budget} tokens." if budget else "")
+        return tokenizer(tokenizer.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
                                                        add_generation_prompt=True, enable_thinking=True)).input_ids
     return torch, tokenizer, ends, prompt
 
@@ -79,7 +81,7 @@ def sample(args):
     model = load(args, torch.bfloat16)
     torch.manual_seed(args.seed)
     first, last = args.part
-    prompts = {q["id"]: prompt(q["question"]) for q in json.loads(args.questions.read_text())[first:last or None]}
+    prompts = {q["id"]: prompt(q["question"], args.longest if args.say_budget else None) for q in json.loads(args.questions.read_text())[first:last or None]}
     stopped = lambda tokens: tokens[-1] in ends
     answered = lambda tokens: stopped(tokens) or closed(tokenizer.decode(tokens)) is not None
     args.out.mkdir(parents=True, exist_ok=True)
@@ -446,6 +448,7 @@ def main():
     parser.add_argument("--samples", type=int, default=1)
     parser.add_argument("--longest", type=int, default=1024, help="sample: most reasoning tokens")
     parser.add_argument("--cuts", type=int, nargs="*", default=[], help="sample: reasoning tokens to answer after")
+    parser.add_argument("--say-budget", action="store_true", help="sample: state --longest in the prompt (ouro_budget_rl.py)")
     parser.add_argument("--memory", type=float, default=70)
     parser.add_argument("--minutes", type=float, default=80)
     parser.add_argument("--out", type=Path)
@@ -469,7 +472,7 @@ def main():
     parser.add_argument("--no-save", action="store_true")
     parser.add_argument("--systems", nargs="+")
     parser.add_argument("--budgets", type=int, nargs="+", default=[1024, 2048])
-    parser.add_argument("--tokens", type=int, nargs="+", default=[512, 1024])
+    parser.add_argument("--tokens", type=int, nargs="*", default=[512, 1024])
     args = parser.parse_args()
     {"prepare": prepare, "sample": sample, "select": select, "train": train, "report": report}[args.stage](args)
 

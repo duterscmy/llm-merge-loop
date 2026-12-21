@@ -67,7 +67,9 @@ class Pool:
 
     def __init__(self, rows, capacity, depth):
         shape = (rows, HEADS, capacity, WIDTH)
-        self.keys, self.values = ([torch.empty(shape, dtype=torch.bfloat16, device="cuda")
+        # Zeros, not empty: masked slots still enter attention with weight 0, and 0 x NaN left over in reused
+        # memory (after training in the same process) would be NaN.
+        self.keys, self.values = ([torch.zeros(shape, dtype=torch.bfloat16, device="cuda")
                                    for _ in range(LAYERS * depth)] for _ in range(2))
         self.length = torch.zeros(rows, dtype=torch.long, device="cuda")
         self.every, self.row, self.longest = torch.arange(rows, device="cuda"), None, 0

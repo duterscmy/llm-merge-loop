@@ -26,7 +26,11 @@ export HF_HOME=$R/.cache/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOK
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) args=$*"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 MODEL=${OURO_MODEL:-$R/../opsa/models/Ouro-1.4B-Thinking} WORK=${OURO_WORK:-$R/checkpoints/ouro-depth-length}
-if [[ -n "${OURO_MODULE:-}" ]]; then  # any other experiment
+if [[ -n "${OURO_MODULE:-}" ]]; then  # any other experiment; with OURO_GPUS > 1 one process per GPU
+    if [[ "${OURO_GPUS:-1}" -gt 1 ]]; then
+        exec python -u -m torch.distributed.run --standalone --nproc-per-node "$OURO_GPUS" -m "$OURO_MODULE" "$@" \
+            --model "$MODEL" --work "$WORK"
+    fi
     exec python -u -m "$OURO_MODULE" "$@" --model "$MODEL" --work "$WORK"
 fi
 for stage in think answer; do
