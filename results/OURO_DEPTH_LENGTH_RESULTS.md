@@ -1,88 +1,229 @@
-# Loop more or write more? Ouro-1.4B-Thinking at fixed budgets
+# Ouro-1.4B-Thinking：总算力固定时，该多循环几轮还是多写几个字？
 
-Pre-experiment for the "Think Deeper or Think Longer" proposal (2026-12-16, no training).
+对应导师的 proposal `proposals/think-deeper-or-think-longer.md`。实验时间 2026-12-16 至 2026-12-20。
 
-## Setup
+## 先说清楚几个词
 
-- 64 GSM8K and 64 MATH training questions. All tokens of an answer use the same number of loops
-  (2, 3 or 4; 1 only with greedy decoding), including the prompt and the final answer, so all KV is exact.
-  The proposal uses 4 loops for the prompt and the answer instead.
-- Budget = loops x reasoning tokens. One trace per question goes up to 8192 loops; smaller budgets cut
-  the same trace, then a common prefix asks for the boxed answer (at most 64 tokens, not in the budget).
-- Sampling at temperature 0.7. 8 samples were planned. 3 loops lacks 44 traces and 2 loops lacks 186,
-  because the jobs reached their retry limit. Long traces are the ones that are missing, so the results
-  below use only samples 1-6, which are complete for every question and depth.
-- Batched decoding agrees with one full pass: 99.5% of greedy tokens stay the top choice (4 and 2 loops,
-  12 traces each).
+- **轮**：Ouro 有 24 层，生成每个词元时把这 24 层从头到尾重复跑几遍，跑一遍叫一轮。原模型训练时跑 4 轮。
+- **推理长度**：模型在 `<think>` 里写了多少个词元。
+- **预算**：一道题的推理阶段一共允许跑多少遍 24 层，等于 轮数 × 推理长度。例如预算 2048 可以是
+  2 轮 × 1024 个词元，也可以是 4 轮 × 512 个词元。题目本身和最后写出的答案（最多 64 个词元）不算在预算里。
+- **截断**：推理写到预算用完还没写完 `</think>`，就强行停下，让模型直接给答案。
+- 正确率都是百分比。"差值"是两种做法在同一批题上的正确率之差（单位：分），方括号是 95% 置信区间
+  （按题目 bootstrap）。区间不跨 0 才算真的有差别。
 
-## One loop count for all questions
+## 一句话结论
 
-Accuracy in %, 6 samples per question (loops actually used in brackets):
+1. 轮数和长度确实要权衡，但由预算决定，不由题目决定：预算紧时 2 轮最好，预算松时 3 轮最好，4 轮从来不是最好。
+2. 按题目、按词元去选轮数，都只多几分，或者算不上真的有提升。
+3. 训练模型用 1 轮或 2 轮去模仿 4 轮的输出，失败了。
+4. 分数主要丢在截断上。用"答对且最短"的推理训练模型，让它在预算内写完，在没参与过任何选择的 1024 道测试题上，
+   预算 2048 时比原模型高 2.6 分，预算 1024 时高 4.3 分（偏好训练则高 7.5 分）。
 
-| Budget | 2 loops | 3 loops | 4 loops |
+---
+
+## 实验一：所有题用同一个轮数（2026-12-16，不训练）
+
+**动机。** 先看在同样的预算下，2、3、4 轮哪个正确率最高。如果 4 轮总是最好，就不用考虑"多写"了。
+
+**做法。**
+
+- 64 道 GSM8K 和 64 道 MATH 训练题。一道题的所有词元（包括题目和答案）都用同一个轮数，所以缓存是准确的。
+  proposal 里题目和答案用 4 轮，这里没有照做。
+- 每道题写一条推理，最长写到 8192 遍 24 层。较小的预算就把同一条推理截短，再让模型给出最终答案。
+- 温度 0.7 采样。原计划每题 8 次，但长推理的作业超时没跑完，所以下面只用每个轮数都齐全的前 6 次。
+- 检查过：批量生成和逐条完整计算的结果一致（贪心解码下 99.5% 的词元相同）。
+
+**结果。** 正确率（括号里是实际平均用掉的预算）：
+
+| 预算 | 2 轮 | 3 轮 | 4 轮 |
 |---|---|---|---|
 | 1024 | **67.1** (950) | 61.2 (1008) | 48.6 (1023) |
 | 2048 | 76.7 (1474) | **77.2** (1712) | 72.3 (1890) |
 | 4096 | 80.2 (2091) | **83.5** (2471) | 81.2 (2885) |
 | 8192 | 83.3 (2843) | **87.2** (3260) | 84.9 (3983) |
 
-Paired differences in points, 95% intervals over questions:
+差值：
 
-| Budget | 2 minus 4 | 2 minus 3 | 3 minus 4 |
+| 预算 | 2 轮减 4 轮 | 2 轮减 3 轮 | 3 轮减 4 轮 |
 |---|---|---|---|
 | 1024 | +18.5 [+13.3, +24.0] | +5.9 [+2.2, +9.8] | +12.6 [+7.8, +17.8] |
 | 2048 | +4.4 [+0.7, +8.3] | -0.5 [-3.8, +2.7] | +4.9 [+2.0, +8.2] |
 | 4096 | -1.0 [-3.9, +1.8] | -3.3 [-6.3, -0.4] | +2.2 [0.0, +4.7] |
 | 8192 | -1.6 [-4.4, +1.2] | -3.9 [-6.5, -1.3] | +2.3 [+0.3, +4.6] |
 
-With greedy decoding (one trace) 2 loops is also clearly best at 1024 (70.3 / 64.8 / 53.1 for 2 / 3 / 4);
-from 4096 on the three are within 1 point. One loop reaches only 40.6-46.1 at any budget.
+- 贪心解码（每题一条）也一样：预算 1024 时 2 轮明显最好（2/3/4 轮分别是 70.3 / 64.8 / 53.1），
+  预算 4096 及以上三者相差不到 1 分。1 轮在任何预算下都只有 40.6–46.1。
 
-## Choosing loops per question
+**结论。** 预算紧时少循环、多写更好；预算松时 3 轮最好。原模型训练用的 4 轮在这里从来不是最好的。
 
-Gain in points over the best single loop count. "Halves" chooses on 3 samples and scores on the other 3,
-both ways (planned). "Leave one out" chooses on 5 and scores on 1 (added after seeing the data).
+## 实验二：每道题自己选轮数（2026-12-16，不训练）
 
-| Budget | Halves | Leave one out |
+**动机。** 如果不同的题适合不同的轮数，就值得训练一个"看题选轮数"的控制器。
+
+**做法。** 用一部分采样给每道题挑出正确率最高的轮数，再用其余的采样打分，看比全部题都用同一个最好的轮数多几分。
+"对半"：3 次用来选、3 次用来打分，再反过来（事先定好的方案）。"留一"：5 次用来选、1 次用来打分（看过数据后补的）。
+
+**结果。** 比"所有题用同一个最好轮数"多出的分数：
+
+| 预算 | 对半 | 留一 |
 |---|---|---|
 | 1024 | +0.9 [-0.4, +2.6] | +0.5 [-1.2, +2.5] |
 | 2048 | +1.0 [-0.5, +2.7] | +1.6 [-0.7, +4.0] |
 | 4096 | 0.0 [-1.6, +1.8] | +0.3 [-1.3, +2.0] |
 | 8192 | -0.4 [-1.8, +1.0] | -0.3 [-2.0, +1.6] |
 
-MATH alone at 2048 gives +2.3 [+0.5, +4.4] with halves but +0.3 [-3.4, +4.2] with leave one out; it is one
-of 12 intervals, so it is not evidence of a gain.
+- 单看 MATH、预算 2048，"对半"是 +2.3 [+0.5, +4.4]，但"留一"只有 +0.3 [-3.4, +4.2]。这是 12 个区间里唯一不跨 0 的，
+  不能算提升。
+- 题目之间确实有差别：两种轮数的分差在题目间的波动，比采样噪声能解释的大（预算 1024 时 2 轮对 4 轮，
+  实际方差 0.097，噪声只该有 0.026）。但差别主要在"好的那个轮数赢多少"，而不在"哪个轮数赢"。
 
-Questions do differ: the difference between two depths varies over questions more than sampling noise
-explains (2 vs 4 loops at 1024: variance 0.097 seen, 0.026 expected). Mostly this is how much the better depth
-wins, not which depth wins. A perfect chooser could still gain a few points; 3-5 samples per question do
-not find it, and a controller would have to predict it from the question.
+**结论。** 每题 3–5 次采样选不出更好的轮数。按预算查表选轮数就够了，不值得按题目训练控制器。
 
-## Conclusion
+## 实验三：每个词元自己选轮数（2026-12-20，不训练）
 
-- Loops versus length is a real trade-off, but the budget decides it, not the question: 2 loops when the
-  budget is tight, 3 otherwise. A lookup table does this; a controller per question is not justified.
-- 4 loops, the training setting, is never the best choice here.
-- Not tested: changing the loop count between tokens of one answer, other models, harder questions.
-- Cost: 11.8 GPU hours including the trial, against 3-4 expected. Eight jobs were killed at the time limit
-  and most of them lost their unfinished traces.
+**动机。** 按题选不出来，那按词元选呢？模型在"拿不准"的词元上多算两轮，在有把握的词元上少算，也许更省预算。
 
-Tables: `ouro-depth-length/{greedy,sample}.json`; code: `experiments/ouro_depth_length{,_report}.py`
-(`sample` needs `--samples 6`).
+**做法。**
 
-## Related work
+- 每个词元先看 2 轮后的输出：如果下一个词的概率分布很分散（熵高于 0.638，这个阈值事先在实验一的 128 道题上定好），
+  这个词元就用 4 轮的输出，否则用 2 轮的。结果 18% 的词元用了 4 轮，平均每个词元 2.36 轮。
+- 1024 道新题（512 GSM8K + 512 MATH），每题 2 次采样，推理最长 1024 个词元。
 
-Not found: a controller trained with RL that chooses per token between looping, writing and stopping on a
-looped model given the remaining budget. Several papers were read only in part, so this is no proof of novelty.
+**结果。**
 
-| Paper | What it does | What it lacks |
+| 限制 | 2 轮 | 3 轮 | 按熵选 | 按熵选减 2 轮 | 按熵选减 3 轮 |
+|---|---|---|---|---|---|
+| 预算 1024 | 62.7 | 54.3 | **64.1** | +1.4 [-0.3, +3.1] | +9.8 [+7.9, +11.8] |
+| 预算 2048 | 75.6 | 72.6 | **77.2** | +1.6 [+0.1, +3.1] | +4.7 [+3.3, +6.1] |
+| 都写 1024 个词元 | 75.6 | **79.4** | 79.3 | +3.7 [+2.2, +5.1] | -0.1 [-1.3, +1.1] |
+
+- 在写同样长度时，它和 3 轮一样好，但用掉的预算少 21%（1735 对 2198）。
+- **这个结果偏乐观。** 为了让缓存准确，实验里每个词元其实都跑满了 4 轮，只是只用 2 轮的词元按 2 轮记账。
+  真正实现时，后面用 4 轮的词元需要前面所有词元第 3、4 轮的缓存，这些缓存得补算，补完总花费又接近每个词元 4 轮。
+- 后 512 道题是在前 512 道结果模棱两可之后加的；只看后一半，预算 2048 时是 +0.8 [-1.2, +2.6]。
+- 没做随机挑词元多算两轮的对照。
+
+**结论。** 能多一两分，但一旦把补算缓存的花费算进去，这点优势很可能就没了。
+
+## 实验四：训练模型用 1 轮或 2 轮输出 4 轮的结果（2026-12-20）
+
+**动机。** 如果训练后的模型只跑 2 轮就能写出原来 4 轮的质量，那么预算 2048 时就能写 1024 个词元，
+而且每个词元都有 4 轮的质量，长度和质量都不用让步。
+
+**做法（蒸馏）。**
+
+- 老师是原模型跑 4 轮，参数不动。学生是同一个模型的副本，只跑 1 轮或 2 轮，训练全部 24 层。
+- 在原模型写好的 6000 条推理上（4200 条用 4 轮写、1800 条用 2 轮写），让学生在每个词元上预测的下一词概率分布
+  尽量接近老师的（KL 散度）。没有用到答案对不对的信息。训练 2 遍。
+- 测试时学生用省下来的轮数写更长的推理，在预算 2048 下和原模型跑 2 轮比较。
+
+**结果。** 预算 2048：
+
+| 学生 | 学习率 | 题数 | 原模型 2 轮 | 学生 | 差值 |
+|---|---|---|---|---|---|
+| 1 轮 | 1.5e-4 | 128 | 77.0 | 33.2 | -43.8 [-52.0, -35.5] |
+| 1 轮 | 5e-5 | 128 | 77.0 | 46.9 | -30.1 [-37.1, -23.0] |
+| 1 轮 | 1e-5 | 128 | 77.0 | 55.9 | -21.1 [-27.7, -14.8] |
+| 2 轮 | 2e-5 | 128 | 77.0 | 68.4 | -8.6 [-14.1, -3.1] |
+| 2 轮 | 8e-6 | 512 | 76.0 | 75.0 | -1.0 [-3.3, +1.4] |
+| 2 轮 | 3e-6 | 512 | 76.0 | 75.8 | -0.2 [-2.5, +2.1] |
+| 2 轮 | 1e-6 | 512 | 76.0 | 75.7 | -0.3 [-2.6, +2.1] |
+
+- 1 轮学生进步很大（原模型跑 1 轮只有 16.8），但即使能写两倍长，仍然远不如原模型跑 2 轮。
+- 2 轮学生和老师的 KL 从 0.043 降到 0.026，也就是更像 4 轮了，但正确率没有变化。
+- KL 不能用来判断好坏：学习率 2e-5 时 KL 也比原模型低，正确率却低 8.6 分。让原模型接着这个学生写的推理去作答，
+  只找回 1.6 分，说明是推理本身写坏了，而不是最后作答出了问题。
+- 补充：再用 2 轮学生自己写的 2100 条推理训练（仍然向 4 轮的老师学）。在 512 道开发题上 +1.8 [-0.4, +4.0]，
+  在下面的 1024 道测试题上 -0.2 [-1.7, +1.2]，没有效果。
+
+**结论。** 这条路走不通：少跑的轮数靠训练补不回来。
+
+## 实验五：训练模型在预算内写完（2026-12-20）
+
+**动机。** 预算 2048、2 轮时，有 42% 的推理被截断。写完的推理 95–97% 是对的，被截断的只有约 50% 对。
+所以分数主要丢在"没写完"上，而不是每个词元算得不够深。那就教模型写得短一些、在预算内写完。
+
+**做法。**
+
+- 1500 道训练题，原模型每题写 4 遍推理：2 轮时最长 1024 个词元，3 轮时最长 682 个词元（都对应预算 2048）。
+- **只学最短的答对推理**：每题只保留答对且写完的推理中最短的那条，用普通的监督训练（交叉熵）学它。
+  2 轮：1003 道题有这样的推理，平均 496 个词元，而这些题所有答对推理的平均长度是 587。
+  3 轮：846 道题，421 对 476 个词元。训练 4 遍，学习率 5e-6，训练全部 24 层。
+- **偏好训练（DPO）**：给模型看成对的推理，好的是上面那条最短的答对推理；差的是一条答错或没写完的推理，
+  如果没有，就是最长的答对推理（只在它至少长 1.2 倍时才用）。共 957 对。让模型更倾向于写出好的那条。
+- **对照组**：每题随机挑一条答对的推理来学（平均 591 个词元），用来区分"答对"和"写得短"各自的作用。
+- 学习率等设置都在 512 道开发题上选定，然后只在实验三那 1024 道题上测一次。这些测试题从没参与过任何选择。
+  原模型的数字取自实验三。
+
+**结果。** 测试集，正确率和差值：
+
+| | 预算 1024 | 预算 2048 | 都写 1024 个词元 | 预算 2048 时平均长度 | 预算 2048 时被截断 |
+|---|---|---|---|---|---|
+| 原模型，2 轮 | 62.7 | 75.6 | 75.6 | 757 | 42% |
+| 原模型，3 轮 | 54.3 | 72.6 | 79.4 | 578 | 54% |
+| 只学最短的答对推理，2 轮 | 67.0 | 78.3 | 78.3 | 693 | 33% |
+| 　减原模型 2 轮 | **+4.3 [+2.6, +6.0]** | **+2.6 [+1.2, +4.1]** | | | |
+| 偏好训练（学习率 5e-7），2 轮 | 70.2 | 76.4 | 76.4 | 515 | 21% |
+| 　减原模型 2 轮 | **+7.5 [+5.5, +9.4]** | +0.7 [-0.9, +2.4] | | | |
+| 对照：随机学一条答对的推理，2 轮 | 65.3 | 77.1 | 77.1 | 722 | 35% |
+| 　减"只学最短的答对推理" | -1.7 [-3.2, -0.2] | -1.1 [-2.5, +0.3] | | | |
+| 只学最短的答对推理，3 轮 | 58.2 | 75.4 | 80.5 | 542 | 44% |
+| 　减同样训练的 2 轮 | -8.8 [-10.8, -6.8] | -2.8 [-4.4, -1.3] | | | |
+
+- GSM8K 和 MATH 都有提升（MATH 在预算 2048 时 +3.7 [+1.4, +6.1]）。
+- 偏好训练让推理短得多（预算 1024 时平均 373 个词元），所以预算紧时赢得最多（MATH 在预算 1024 时
+  +12.6 [+9.8, +15.5]），预算 2048 时几乎没有优势。所以要把模型往"短"推多狠，和轮数一样，也取决于预算。
+- 写得短本身有用：随机学答对推理的对照组，比只学最短的少 1.7 分（预算 1024）。粗略说，提升约六成来自
+  "学的是答对的推理"，约四成来自"学的推理更短"。
+- 最好的轮数没有变：同样训练后，3 轮在预算 2048 时仍比 2 轮低 2.8 分，和训练前（低 3.1 分）差不多。
+- 预算 2048 时，训练后的 2 轮模型平均只用掉 1386 遍 24 层，正确率比"原模型 3 轮写 1024 个词元"
+  （用掉 2198 遍）只低 1.1 分。
+
+只在 512 道开发题上看过的设置（都是减原模型 2 轮）：
+
+| 训练 | 预算 1024 | 预算 2048 | 预算 2048 时平均长度 |
+|---|---|---|---|
+| 只学最短的答对推理，3 轮 | -4.7 [-7.7, -1.9] | -0.1 [-2.4, +2.1] | 535 |
+| 原模型，3 轮（不训练） | -8.8 [-11.8, -5.9] | -2.1 [-4.5, +0.2] | 573 |
+| 偏好训练，学习率 2e-6，训练 2 遍 | -5.7 [-9.0, -2.3] | -16.4 [-19.5, -13.4] | 333 |
+| 偏好训练，学习率 5e-7，训练 1 遍 | +5.7 [+3.0, +8.4] | +1.0 [-1.3, +3.3] | 498 |
+| 偏好训练，学习率 1.5e-7，训练 1 遍 | +1.3 [-1.0, +3.6] | +0.2 [-2.0, +2.3] | 705 |
+
+- 偏好训练的学习率太大，模型学到的是"写短"而不是"写对"，正确率大跌。
+
+**结论。** 这是这一阶段唯一明确有效的做法：在固定预算下，教模型在预算内写完，比让每个词元算得更深更有用。
+
+**没做的：** 其他预算；用训练后的模型再采样、再训练；控制器。
+
+---
+
+## 相关工作
+
+没找到这样的工作：在循环模型上，用强化学习训练一个控制器，根据剩余预算在"再循环一轮""再写一个词元""停下"之间选择。
+有几篇只看了摘要或部分内容，所以这不能证明一定没人做过。
+
+| 论文 | 做了什么 | 缺什么 |
 |---|---|---|
-| TaH2, [2609.35748](https://arxiv.org/abs/2609.35748) | loops per token from supervised labels; compares with non-looped models at equal compute | RL, budget input, length control |
-| Dory, [2611.03998](https://arxiv.org/abs/2611.03998) | more loops shorten the output; second loop gains most per compute | a controller |
-| ACTS, [2606.03965](https://arxiv.org/abs/2606.03965) | RL controller that sees the remaining token budget, frozen reasoner | a looped model |
-| ALDER, [2611.40542](https://arxiv.org/abs/2611.40542) | RL for the number of loops, per question, video | chain of thought |
-| LoopFormer, [2602.11451](https://arxiv.org/abs/2602.11451) | loops conditioned on a given budget | RL, length control |
+| TaH2, [2609.35748](https://arxiv.org/abs/2609.35748) | 用监督标签按词元决定轮数；在相同算力下和不循环的模型比较 | 没有强化学习、没有预算输入、不控制长度 |
+| Dory, [2611.03998](https://arxiv.org/abs/2611.03998) | 循环越多输出越短；第二轮单位算力收益最大 | 没有控制器 |
+| ACTS, [2606.03965](https://arxiv.org/abs/2606.03965) | 强化学习训练的控制器能看到剩余词元预算，推理模型本身冻结 | 不是循环模型 |
+| ALDER, [2611.40542](https://arxiv.org/abs/2611.40542) | 用强化学习按题决定轮数，视频任务 | 没有思维链 |
+| LoopFormer, [2602.11451](https://arxiv.org/abs/2602.11451) | 根据给定预算决定轮数 | 没有强化学习、不控制长度 |
+| D-LoopOPD, [2610.10623](https://arxiv.org/abs/2610.10623) | 让第 2 轮学第 4 轮的输出（和实验四类似） | 目的是提升最后一轮，不比较固定总预算 |
+| SelfLoop-RL, [2612.28220](https://arxiv.org/abs/2612.28220) | 固定 4 轮，用强化学习缩短推理（和实验五类似） | 轮数固定，不在轮数和长度之间权衡 |
 
-Close to "a different sparse pathway in each loop" (abstract or search excerpt only):
-LoopDAS [2612.15005](https://arxiv.org/abs/2612.15005) and The Cost of Pruning Looped Language Models
-[2612.20448](https://arxiv.org/abs/2612.20448).
+和"每一轮走不同的稀疏通路"接近的工作（只看了摘要或搜索摘录）：
+LoopDAS [2612.15005](https://arxiv.org/abs/2612.15005)，The Cost of Pruning Looped Language Models
+[2612.20448](https://arxiv.org/abs/2612.20448)。
+
+## 花费和文件
+
+- 实验一、二：11.8 GPU 小时（含试跑），原估计 3–4 小时。8 个作业超时被杀，大多丢了没写完的推理。
+- 实验四、五：17.0 GPU 小时，61 个作业（采样 5.6，训练 4.7，评估 6.8）。
+- 代码：实验一、二 `experiments/ouro_depth_length{,_report}.py`（`sample` 需要 `--samples 6`）；
+  实验三 `experiments/ouro_token_{scan,policy}.py`；实验四、五 `experiments/ouro_loop_distill.py`
+  （各阶段 `prepare / sample / select / train / report`，`train --loss kl|words|pairs`）。
+- 结果表：`results/ouro-depth-length/{greedy,sample}.json`、`token-{scan,policy}*.json`；
+  实验四、五 `results/ouro-loop-distill/*report*.json`（dev 是 128 道开发题，dev2 是 512 道开发题，test 是测试题）。
+- Slurm 脚本：`scripts/slurm/arrhenius_ouro.sbatch`。

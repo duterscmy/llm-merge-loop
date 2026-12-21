@@ -82,7 +82,10 @@ class Pool:
         return self.keys[slot][:, :, :self.longest], self.values[slot][:, :, :self.longest]
 
 
-def forward(model, ids, position, mask, pool, depth):
+def forward(model, ids, position, mask, pool, depth, rule=None):
+    """Next-token logits. With rule = (base, threshold, temperature) a token uses loop ``base`` unless the
+    entropy there is above the threshold; then it uses the last loop. All loops run for every token, so
+    keys and values stay exact. Returns the logits and which rows went deeper."""
     body = model.model
     state = body.embed_tokens(ids)
     rotary = body.rotary_emb(state, position)
@@ -91,12 +94,19 @@ def forward(model, ids, position, mask, pool, depth):
             state = layer(state, attention_mask=mask, position_ids=position, past_key_value=pool, use_cache=True,
                           cache_position=None, position_embeddings=rotary, current_ut=loop)
         state = body.norm(state)
-    return model.lm_head(state[:, -1]).float()
+        if rule and loop == rule[0] - 1:
+            early = model.lm_head(state[:, -1]).float()
+    logits = model.lm_head(state[:, -1]).float()
+    if not rule:
+        return logits, None
+    deeper = torch.special.entr((early / rule[2]).softmax(-1)).sum(-1) > rule[1]
+    return torch.where(deeper[:, None], logits, early), deeper
 
 
 @torch.no_grad()
-def serve(model, requests, depth, capacity, temperature, stopped, deadline, memory=46e9):
-    """Continuous batching. Yields (request, tokens, finished); at the deadline, what is still running."""
+def serve(model, requests, depth, capacity, temperature, stopped, deadline, memory=46e9, rule=None):
+    """Continuous batching. Yields (request, tokens, finished); at the deadline, what is still running.
+    With a rule (see forward), request["deeper"] lists for every new token whether it went deeper."""
     rows = max(1, min(len(requests), int(memory / (capacity * depth * LAYERS * HEADS * WIDTH * 4))))
     print(f"depth {depth}: {len(requests)} requests, {rows} at a time", flush=True)
     pool, waiting, running = Pool(rows, capacity, depth), list(reversed(requests)), [None] * rows
@@ -114,7 +124,10 @@ def serve(model, requests, depth, capacity, temperature, stopped, deadline, memo
                 request = waiting.pop()
                 ids = torch.tensor([request["ids"]], device="cuda")
                 pool.row = row
-                first = pick(forward(model, ids, torch.arange(ids.shape[1], device="cuda")[None], None, pool, depth))
+                logits, deeper = forward(model, ids, torch.arange(ids.shape[1], device="cuda")[None], None, pool,
+                                         depth, rule)
+                first = pick(logits)
+                request["deeper"] = [] if deeper is None else [int(deeper[0])]
                 pool.row, pool.length[row], token[row] = None, ids.shape[1], first[0]
                 tokens = [first.item()]
                 if stopped(tokens) or len(tokens) >= request["limit"]:
@@ -129,7 +142,8 @@ def serve(model, requests, depth, capacity, temperature, stopped, deadline, memo
             break
         pool.longest = int(pool.length.max()) + 1
         mask = (torch.arange(pool.longest, device="cuda")[None] <= pool.length[:, None])[:, None, None]
-        token = pick(forward(model, token[:, None], pool.length[:, None], mask, pool, depth))
+        logits, deeper = forward(model, token[:, None], pool.length[:, None], mask, pool, depth, rule)
+        token, deeper = pick(logits), None if deeper is None else deeper.tolist()
         busy = torch.tensor([r is not None for r in running], device="cuda")
         pool.length = torch.where(busy, pool.length + 1, 0)
         steps += 1
@@ -138,6 +152,8 @@ def serve(model, requests, depth, capacity, temperature, stopped, deadline, memo
                 continue
             request, tokens = running[row]
             tokens.append(new)
+            if deeper is not None:
+                request["deeper"].append(int(deeper[row]))
             if stopped(tokens) or len(tokens) >= request["limit"]:
                 running[row] = None
                 yield request, tokens, True
@@ -163,6 +179,9 @@ def main():
     parser.add_argument("--name", default="greedy", help="prefix of the output files")
     parser.add_argument("--depths", type=int, nargs="+", default=[4, 3, 2, 1])
     parser.add_argument("--samples", type=int, default=1)
+    parser.add_argument("--first-sample", type=int, default=0, help="number of the first sample, to add to an older run")
+    parser.add_argument("--seed", type=int, help="use a new one for every job, or jobs repeat the same random stream")
+    parser.add_argument("--memory", type=float, default=46, help="GB for keys and values")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--budget", type=int, default=BUDGETS[-1], help="largest budget in loops")
     parser.add_argument("--questions", type=int, default=64, help="per data set")
@@ -181,6 +200,8 @@ def main():
     deadline = time.time() + 60 * args.minutes
     tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
     model = load(args, torch.bfloat16)
+    if args.seed is not None:
+        torch.manual_seed(args.seed)
     questions = json.loads((args.work / "questions.json").read_text())[::args.limit or 1]
     prompts = {q["id"]: tokenizer(tokenizer.apply_chat_template(
         [{"role": "user", "content": q["question"] + ASK}], tokenize=False, add_generation_prompt=True,
@@ -220,7 +241,7 @@ def main():
             print(f"check depth {depth}: {same}/{total} = {same / max(total, 1):.4f}", flush=True)
         elif args.stage == "think":
             requests = []
-            for sample in range(args.samples):
+            for sample in range(args.first_sample, args.first_sample + args.samples):
                 for name, ids in prompts.items():
                     key = f"{name}/{sample}"
                     old = traces.get(key, {"tokens": [], "finished": False})
@@ -231,7 +252,8 @@ def main():
                 continue
             capacity = max(map(len, prompts.values())) + longest + 1
             with path.open("a") as file:
-                for request, tokens, _ in serve(model, requests, depth, capacity, args.temperature, thought, deadline):
+                for request, tokens, _ in serve(model, requests, depth, capacity, args.temperature, thought, deadline,
+                                                    args.memory * 1e9):
                     print(json.dumps({"key": request["key"], "tokens": request["old"] + tokens,
                                       "finished": thought(tokens)}), file=file, flush=True)
         else:
@@ -256,7 +278,8 @@ def main():
             requests.sort(key=lambda r: -len(r["ids"]))
             capacity = len(requests[0]["ids"]) + 65
             with out.open("a") as file:
-                for request, tokens, finished in serve(model, requests, depth, capacity, 0.0, answered, deadline):
+                for request, tokens, finished in serve(model, requests, depth, capacity, 0.0, answered, deadline,
+                                                      args.memory * 1e9):
                     if finished:
                         text = tokenizer.decode(tokens)
                         print(json.dumps({"key": request["key"], "natural": request["natural"],

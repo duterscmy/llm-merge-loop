@@ -91,7 +91,11 @@ def main():
     parser.add_argument("--json", type=Path)
     parser.add_argument("--samples", type=int, default=0,
                         help="use only the first samples; needed when later ones are missing, as long traces finish last")
+    parser.add_argument("--sample-ids", help="use only these samples, such as 0-5,8-17 (same purpose as --samples)")
+    parser.add_argument("--budgets", type=int, nargs="+", default=BUDGETS)
     args = parser.parse_args()
+    wanted = {i for part in (args.sample_ids or "").split(",") if part
+              for i in range(int(part.split("-")[0]), int(part.split("-")[-1]) + 1)}
     questions = {q["id"]: q for q in json.loads((args.work / "questions.json").read_text())}
     score, length, finished = {}, {}, {}  # [depth][budget][question] -> list over samples
     memo = {}
@@ -103,14 +107,15 @@ def main():
         for key, record in read(answer).items():
             trace, cut = key.rsplit("/", 1)
             answers[trace][int(cut)] = record["answer"]
-        score[depth], length[depth] = ({b: defaultdict(list) for b in BUDGETS} for _ in range(2))
-        finished[depth] = {b: [] for b in BUDGETS}
+        score[depth], length[depth] = ({b: defaultdict(list) for b in args.budgets} for _ in range(2))
+        finished[depth] = {b: [] for b in args.budgets}
         for key in sorted(answers, key=lambda k: (k.split("/")[0], int(k.split("/")[1]))):
             name, full = key.split("/")[0], max(answers[key])
-            if args.samples and int(key.split("/")[1]) >= args.samples:
+            number = int(key.split("/")[1])
+            if args.samples and number >= args.samples or wanted and number not in wanted:
                 continue
             done = traces[key]["finished"]
-            for b in BUDGETS:
+            for b in args.budgets:
                 cut = min(b // depth, full)
                 pair = answers[key].get(cut), questions[name]["target"]
                 if pair not in memo:
@@ -122,7 +127,7 @@ def main():
     for group in ("all", "gsm8k", "math"):
         names = [q for q in questions if group == "all" or q.startswith(group)]
         print(f"\n== {group}: {len(names)} questions")
-        for b in BUDGETS:
+        for b in args.budgets:
             for depth in score:
                 have = [q for q in names if score[depth][b][q]]
                 per = [mean(score[depth][b][q]) for q in have]
@@ -132,16 +137,16 @@ def main():
                       f"tokens {used / depth:6.0f}, loops used {used:6.0f}, n {len(have)}")
                 out["budgets"][f"{group}/{b}/{depth}"] = {"accuracy": mean(per), "interval": [low, high],
                                                           "loops_used": used, "questions": len(have)}
-        for b in BUDGETS:  # the same questions at two depths
+        for b in args.budgets:  # the same questions at two depths
             for x, y in ((2, 4), (2, 3), (3, 4)):
                 per = [mean(score[x][b][q]) - mean(score[y][b][q]) for q in names]
                 low, high = interval(per)
                 print(f"budget {b:5d}: depth {x} minus depth {y}: {mean(per):+.3f} [{low:+.3f}, {high:+.3f}]")
                 out["pairs"][f"{group}/{b}/{x}-{y}"] = {"gain": mean(per), "interval": [low, high]}
-        samples = min((len(v) for d in score for v in score[d][BUDGETS[0]].values()), default=0)
+        samples = min((len(v) for d in score for v in score[d][args.budgets[0]].values()), default=0)
         if samples < 4:
             continue
-        for b in BUDGETS:  # choose on one half of the samples, score on the other, both ways
+        for b in args.budgets:  # choose on one half of the samples, score on the other, both ways
             depths, gains, tops, agree = sorted(score, reverse=True), [], [], []
             half = samples // 2
             halves = (slice(0, half), slice(half, 2 * half)), (slice(half, 2 * half), slice(0, half))
