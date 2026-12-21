@@ -85,7 +85,8 @@ def gpu(args):
     torch.manual_seed(args.seed)
     questions = json.loads((args.work / "questions.json").read_text())
     prompts = {q["id"]: tokenizer(tokenizer.apply_chat_template(
-        [{"role": "user", "content": q["question"] + ASK}], tokenize=False, add_generation_prompt=True,
+        [{"role": "user", "content": q["question"] + ASK + (f" Keep your thinking within {max(TOKENS)} tokens."
+                                                            if args.say_budget else "")}], tokenize=False, add_generation_prompt=True,
         enable_thinking=True)).input_ids for q in questions}
     end = tokenizer.convert_tokens_to_ids("</think>")
     ends = {end, tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.convert_tokens_to_ids("<|endoftext|>")}
@@ -234,6 +235,8 @@ def main():
     parser.add_argument("stage", choices=["prepare", "check", "run", "report"])
     parser.add_argument("--model")
     parser.add_argument("--work", type=Path)
+    parser.add_argument("--say-budget", action="store_true",
+                        help="run: state the longest reasoning (1024 tokens) in the prompt, as ouro_budget_rl.py trains")
     parser.add_argument("--group", choices=["2", "3", "mix", "rand", "anti"])
     parser.add_argument("--threshold", type=float, default=0.638, help="0.8 quantile on the 128 older questions; "
                         "rand: the probability; anti: 6.41e-6")
