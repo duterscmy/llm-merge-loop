@@ -137,7 +137,7 @@ def features(model, outs, spent, written, budget):
 
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
-             record=False, memory=72e9, deep=DEEP):
+             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None):
     """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
     "ctrl" (greedy decisions) or "sample".
     Returns per row a dict with the tokens, the depth of every token, whether the model ended the reasoning itself, and
@@ -190,7 +190,20 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             if mode == "rule":
                 go[:, 0] = x[:, 0, 3].exp() > threshold
                 go[:, 1] = deep == DEEP  # deep 3: a chosen token stops after the third loop
-            elif mode == "rand":
+            if mode == "gate" or probe is not None:
+                # the model's own exit gate with the paper's rule: stop at the first loop where the cumulative exit
+                # probability reaches `quantile`; never fewer than 2 loops
+                stay = torch.ones(rows, device="cuda")
+                cdf = []
+                for h in outs[:3]:
+                    stay = stay * (1 - torch.sigmoid(model.model.early_exit_gate(h).float()[:, 0]))
+                    cdf.append(1 - stay)
+                if mode == "gate":
+                    go[:, 0] = cdf[1] < quantile
+                    go[:, 1] = (cdf[2] < quantile) & (deep == DEEP)
+                if probe is not None:
+                    probe.append(torch.stack([cdf[1], cdf[2], x[:, 0, 3].exp()], 1)[active].cpu())
+            if mode == "rand":
                 go[:, 0] = torch.rand(rows, device="cuda") < share
                 go[:, 1] = deep == DEEP
             elif mode in ("ctrl", "sample"):
@@ -421,7 +434,8 @@ def evaluate(args):
             names.append((i, n))
     began = time.time()
     traces = generate(model, prompts, [b] * len(prompts), keys, noise, args.group, controller, share=args.share,
-                      threshold=args.threshold, memory=args.memory * 1e9, deep=args.deep)
+                      threshold=args.threshold, memory=args.memory * 1e9, deep=args.deep,
+                      quantile=args.quantile)
     thought = time.time() - began
     found = answers(model, prompts, traces, suffix, depth=args.answer_depth)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -430,6 +444,42 @@ def evaluate(args):
             print(json.dumps({"key": f"{questions[i]['id']}/{n}", "budget": b, **summary(t), "answer": a,
                               "correct": bool(same(a, questions[i]["target"]))}), file=file)
     print(f"{len(traces)} traces in {thought:.0f} s, answers {time.time() - began - thought:.0f} s", flush=True)
+
+
+def gates(args):
+    """How the exit gate is distributed on traces of the entropy rule: thresholds for a wanted amount of deepening."""
+    import torch
+
+    model, prompt, suffix = setup_model(args)
+    questions = json.loads(args.questions[0].read_text())
+    questions = questions[::max(1, len(questions) // args.check_questions)][:args.check_questions]
+    b = args.budgets[0]
+    prompts = [prompt(q["question"], b) for q in questions for _ in range(2)]
+    probe = []
+    generate(model, prompts, [b] * len(prompts), list(range(len(prompts))), Noise(model.lm_head.out_features, 5),
+             "rule", memory=args.memory * 1e9, probe=probe)
+    v = torch.cat(probe)
+    c2, c3, entropy = v[:, 0], v[:, 1], v[:, 2]
+    print(f"{len(v)} tokens; entropy rule deepens {float((entropy > THRESHOLD).float().mean()):.3f}", flush=True)
+    print("cumulative exit probability after loop 2, quantiles 1 5 10 25 50 75 90 95 99 %:",
+          [round(float(torch.quantile(c2, q)), 4) for q in (.01, .05, .1, .25, .5, .75, .9, .95, .99)])
+    print("after loop 3:", [round(float(torch.quantile(c3, q)), 4) for q in (.01, .05, .1, .25, .5, .75, .9, .95, .99)])
+    rank = lambda a: a.argsort().argsort().float()
+    print("rank correlation of entropy with the probability after loop 2:",
+          round(float(torch.corrcoef(torch.stack([rank(entropy), rank(c2)]))[0, 1]), 3))
+    for q in (0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999):
+        third, fourth = c2 < q, (c2 < q) & (c3 < q)
+        both = float(((entropy > THRESHOLD) & third).float().mean())
+        print(f"  quantile {q}: 3rd loop {float(third.float().mean()):.3f}, 4th loop {float(fourth.float().mean()):.3f}, "
+              f"extra loops per token {float(third.float().mean() + fourth.float().mean()):.3f}; "
+              f"also chosen by entropy {both:.3f}", flush=True)
+    for want in (0.358, 0.558):
+        lo, hi = 0.0, 1.0
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            extra = float((c2 < mid).float().mean() + ((c2 < mid) & (c3 < mid)).float().mean())
+            lo, hi = (mid, hi) if extra < want else (lo, mid)
+        print(f"  {want} extra loops per token at quantile {hi:.6f}", flush=True)
 
 
 def check(args):
@@ -560,18 +610,19 @@ def pick(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["train", "check", "eval", "report", "pick"])
+    parser.add_argument("stage", choices=["train", "check", "eval", "report", "pick", "gates"])
     parser.add_argument("--model")
     parser.add_argument("--work", type=Path, help="unused, for the shared sbatch script")
     parser.add_argument("--questions", type=Path, nargs="+", help="train: one file per budget; else one file")
     parser.add_argument("--budgets", type=int, nargs="+", default=[1024, 2048], help="loops")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--group", choices=["2", "3", "rule", "rand", "ctrl"], default="ctrl")
+    parser.add_argument("--group", choices=["2", "3", "rule", "rand", "ctrl", "gate"], default="ctrl")
     parser.add_argument("--plain-prompt", action="store_true", help="eval: do not state the budget (original model)")
     parser.add_argument("--answer-depth", type=int, default=BASE, help="eval: loops for the final answer")
     parser.add_argument("--controller", type=Path, help="eval: saved step file; none = the controller at its start")
     parser.add_argument("--share", type=float, default=0.15, help="rand: chance of 4 loops")
     parser.add_argument("--threshold", type=float, default=THRESHOLD, help="rule: entropy threshold")
+    parser.add_argument("--quantile", type=float, default=0.5, help="gate: cumulative exit probability to stop at")
     parser.add_argument("--deep", type=int, choices=[3, 4], default=DEEP, help="rule, rand: loops of a chosen token")
     parser.add_argument("--part", type=int, nargs=2, default=(0, 0))
     parser.add_argument("--samples", type=int, default=2)
@@ -594,7 +645,7 @@ def main():
     args = parser.parse_args()
     if args.stage == "train":
         args.group = args.group_size
-    {"train": train, "check": check, "eval": evaluate, "report": report, "pick": pick}[args.stage](args)
+    {"train": train, "check": check, "eval": evaluate, "report": report, "pick": pick, "gates": gates}[args.stage](args)
 
 
 if __name__ == "__main__":
