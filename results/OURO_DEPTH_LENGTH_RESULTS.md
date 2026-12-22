@@ -1,6 +1,8 @@
 # Ouro-1.4B-Thinking：总算力固定时，该多循环几轮还是多写几个字？
 
-对应导师的 proposal `proposals/think-deeper-or-think-longer.md`。实验时间 2026-12-16 至 2026-12-21。
+对应导师的 proposal `proposals/think-deeper-or-think-longer.md`。实验时间 2026-12-16 至 2026-12-22。
+
+现状总结、判断和后续计划见 [OURO_NEXT_STEPS.md](OURO_NEXT_STEPS.md)。
 
 ## 先说清楚几个词
 
