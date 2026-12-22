@@ -42,7 +42,7 @@ import time
 from pathlib import Path
 
 BASE, DEEP, TEMPERATURE, THRESHOLD = 2, 4, 0.7, 0.638
-SAY = {1024: 512, 2048: 1024}  # budget in loops -> reasoning tokens stated in the prompt
+# budget in loops -> reasoning tokens stated in the prompt (B / 2, as the RL model was trained: 1024 -> 512 ...)
 NAMES = ["logH*first", "first", "second", "logH", "logH before", "log top p", "log KL", "log change", "exit gate",
          "spent share", "written share", "budget 2048"]
 SCALE = [5, 1, 1, 5, 5, 5, 5, 5, 5, 1, 1, 1]
@@ -138,14 +138,15 @@ def features(model, outs, spent, written, budget):
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
              record=False, memory=72e9):
-    """Reasoning traces in static batches. mode: "2", "rule", "rand", "ctrl" (greedy decisions) or "sample".
+    """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
+    "ctrl" (greedy decisions) or "sample".
     Returns per row a dict with the tokens, the depth of every token, whether the model ended the reasoning itself, and
     with record=True the decisions (features, hidden states, actions, probabilities) that were not forced."""
     import torch
 
     from experiments.ouro_depth_length import HEADS, LAYERS, WIDTH, Pool
 
-    loops = BASE if mode == "2" else DEEP
+    loops = {"2": 2, "3": 3}.get(mode, DEEP)
     out = [None] * len(prompts)
     capacity = max(map(len, prompts)) + max(budgets) // BASE + 2
     # the batch size always as for 4 loops, so that every group sees the same batches (same numerics, same noise)
@@ -200,10 +201,13 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             go &= free
             go[:, 1] &= go[:, 0]
             free[:, 1] &= go[:, 0]
-            depth = BASE + go.sum(1)
+            depth = BASE + go.sum(1) if mode != "3" else torch.full((rows,), 3, device="cuda")
+            active &= spent + depth <= budget  # only for 3 loops: the last token may not fit
             if record:
                 logs.append((step, None, x, torch.stack(outs[1:3], 1), go.clone(), free.clone()))
             chosen = torch.stack(logits, 1)[torch.arange(rows, device="cuda"), depth - 1] if loops == DEEP else logits[-1]
+            if not active.any():
+                break
             token = (chosen / TEMPERATURE + noise.gumbel([keys[i] for i in part], step)).argmax(-1)
             spent = torch.where(active, spent + depth, spent)
             written = torch.where(active, written + 1, written)
@@ -226,8 +230,8 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
     return out
 
 
-def answers(model, prompts, traces, suffix, memory=40e9):
-    """Greedy boxed answer after each trace (2 loops, continuous batching)."""
+def answers(model, prompts, traces, suffix, memory=40e9, depth=BASE):
+    """Greedy boxed answer after each trace (`depth` loops, continuous batching)."""
     from experiments.ouro_depth_length import closed, serve
 
     ends = generate.ends
@@ -238,7 +242,7 @@ def answers(model, prompts, traces, suffix, memory=40e9):
     asks.sort(key=lambda r: -len(r["ids"]))
     found = [None] * len(prompts)
     stopped = lambda tokens: tokens[-1] in ends or closed(answers.tokenizer.decode(tokens)) is not None
-    for r, tokens, finished in serve(model, asks, BASE, len(asks[0]["ids"]) + 65, 0.0, stopped, float("inf"), memory):
+    for r, tokens, finished in serve(model, asks, depth, len(asks[0]["ids"]) + 65, 0.0, stopped, float("inf"), memory):
         found[r["key"]] = closed(answers.tokenizer.decode(tokens)) if finished else None
     return found
 
@@ -255,7 +259,8 @@ def setup_model(args):
     answers.tokenizer = tokenizer
 
     def prompt(question, budget):
-        text = question + ASK + f" Keep your thinking within {SAY[budget]} tokens."
+        text = question + ASK + ("" if getattr(args, "plain_prompt", False) else
+                                 f" Keep your thinking within {budget // BASE} tokens.")
         return tokenizer(tokenizer.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
                                                        add_generation_prompt=True, enable_thinking=True)).input_ids
     model = load(args, torch.bfloat16)
@@ -418,7 +423,7 @@ def evaluate(args):
     traces = generate(model, prompts, [b] * len(prompts), keys, noise, args.group, controller, share=args.share,
                       threshold=args.threshold, memory=args.memory * 1e9)
     thought = time.time() - began
-    found = answers(model, prompts, traces, suffix)
+    found = answers(model, prompts, traces, suffix, depth=args.answer_depth)
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / f"eval-{args.group}-{b}-{first}.jsonl").open("w") as file:
         for (i, n), t, a in zip(names, traces, found):
@@ -561,7 +566,9 @@ def main():
     parser.add_argument("--questions", type=Path, nargs="+", help="train: one file per budget; else one file")
     parser.add_argument("--budgets", type=int, nargs="+", default=[1024, 2048], help="loops")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--group", choices=["2", "rule", "rand", "ctrl"], default="ctrl")
+    parser.add_argument("--group", choices=["2", "3", "rule", "rand", "ctrl"], default="ctrl")
+    parser.add_argument("--plain-prompt", action="store_true", help="eval: do not state the budget (original model)")
+    parser.add_argument("--answer-depth", type=int, default=BASE, help="eval: loops for the final answer")
     parser.add_argument("--controller", type=Path, help="eval: saved step file; none = the controller at its start")
     parser.add_argument("--share", type=float, default=0.15, help="rand: chance of 4 loops")
     parser.add_argument("--threshold", type=float, default=THRESHOLD, help="rule: entropy threshold")
