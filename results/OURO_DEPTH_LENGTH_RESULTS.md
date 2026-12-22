@@ -591,5 +591,10 @@ LoopDAS [2612.15005](https://arxiv.org/abs/2612.15005)，The Cost of Pruning Loo
   退出门另花 1.8 GPU 小时（标定 0.2，评估 1.6），结果表 `results/ouro-controller/hard-4096-gate.json`
   （`gates` 标定，`eval --group gate --quantile Q`）。代码同实验八（`eval --group 2|3|rule|rand --plain-prompt
   --answer-depth 4`）；结果表 `results/ouro-controller/hard-4096.json`；题目 `checkpoints/ouro-controller/hard.json`。
+- 换集群继续做需要的题目文件（原来在不进 git 的 `checkpoints/` 下）已复制到 `results/ouro-controller/data/`：
+  `hard.json`（实验九的 373 题）、`test.json`（1024 道测试题）、`train-{1024,2048}.json`（实验八的训练题）、
+  `competition.json` / `broad.json` / `pool.json`（实验七的难题测试集和候选训练题）。
+  不在 git 里、需要另外拷贝的：实验六的 RL 模型 `checkpoints/ouro-budget-rl/main/step-300`（2.7 GB）和
+  `checkpoints/ouro-loop-distill/models/` 下的 SFT / DPO 模型；原模型 Ouro-1.4B-Thinking 可以重新下载。
 - Slurm 脚本：`scripts/slurm/arrhenius_ouro.sbatch`；vLLM 用 `scripts/slurm/arrhenius_vllm.sbatch`
   （环境在 `../envs/vllm026`，vLLM 0.26.0，是最后一个原生支持 Ouro 的版本）。
