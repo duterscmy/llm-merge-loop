@@ -137,7 +137,7 @@ def features(model, outs, spent, written, budget):
 
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
-             record=False, memory=72e9):
+             record=False, memory=72e9, deep=DEEP):
     """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
     "ctrl" (greedy decisions) or "sample".
     Returns per row a dict with the tokens, the depth of every token, whether the model ended the reasoning itself, and
@@ -189,10 +189,10 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             free = torch.stack([active & (spent + 3 <= budget), active & (spent + 4 <= budget)], 1)
             if mode == "rule":
                 go[:, 0] = x[:, 0, 3].exp() > threshold
-                go[:, 1] = True
+                go[:, 1] = deep == DEEP  # deep 3: a chosen token stops after the third loop
             elif mode == "rand":
                 go[:, 0] = torch.rand(rows, device="cuda") < share
-                go[:, 1] = True
+                go[:, 1] = deep == DEEP
             elif mode in ("ctrl", "sample"):
                 h = torch.stack(outs[1:3], 1)
                 with torch.no_grad():
@@ -421,7 +421,7 @@ def evaluate(args):
             names.append((i, n))
     began = time.time()
     traces = generate(model, prompts, [b] * len(prompts), keys, noise, args.group, controller, share=args.share,
-                      threshold=args.threshold, memory=args.memory * 1e9)
+                      threshold=args.threshold, memory=args.memory * 1e9, deep=args.deep)
     thought = time.time() - began
     found = answers(model, prompts, traces, suffix, depth=args.answer_depth)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -572,6 +572,7 @@ def main():
     parser.add_argument("--controller", type=Path, help="eval: saved step file; none = the controller at its start")
     parser.add_argument("--share", type=float, default=0.15, help="rand: chance of 4 loops")
     parser.add_argument("--threshold", type=float, default=THRESHOLD, help="rule: entropy threshold")
+    parser.add_argument("--deep", type=int, choices=[3, 4], default=DEEP, help="rule, rand: loops of a chosen token")
     parser.add_argument("--part", type=int, nargs=2, default=(0, 0))
     parser.add_argument("--samples", type=int, default=2)
     parser.add_argument("--group-size", dest="group_size", type=int, default=8)
