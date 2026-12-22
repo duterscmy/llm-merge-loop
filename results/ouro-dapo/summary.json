@@ -1,0 +1,30 @@
+{
+ "rows": 17398,
+ "dropped_control_characters": [
+  7961,
+  7969,
+  8010,
+  8016,
+  8047
+ ],
+ "flagged": 266,
+ "flagged_by_test_set": {
+  "aime-2024": 7,
+  "aime-2025": 24,
+  "amc-2023": 42,
+  "math-500": 99,
+  "olympiad": 94
+ },
+ "dev": 256,
+ "train": 16871,
+ "tests": {
+  "results/ouro-controller/data/competition.json": 100,
+  "results/ouro-controller/data/broad.json": 1081
+ },
+ "rules": {
+  "ngram": 13,
+  "boilerplate_above_rows": 3,
+  "similarity": 0.7,
+  "candidate_ngram": 8
+ }
+}
