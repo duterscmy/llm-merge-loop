@@ -137,9 +137,14 @@ def features(model, outs, spent, written, budget):
 
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
-             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None):
+             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None, tau=1.0):
     """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
-    "ctrl" (greedy decisions) or "sample".
+    "ctrl" (greedy decisions), "sample", or "softgate" / "softgate-greedy" (ouro_depth_rl.py: after loop k = 2, 3
+    one more loop with probability sigmoid((logit(quantile) - logit(cdf_k)) / tau), cdf_k the cumulative exit
+    probability of the gate; greedy is exactly the "gate" rule).
+    Every row also gets per token: "logp" (log-probability of the sampled token at the sampling temperature), "go"
+    and "free" (the two decisions after loops 2 and 3, and which of them were not forced), and "p" (probability of
+    one more loop at each decision; softgate modes only).
     Returns per row a dict with the tokens, the depth of every token, whether the model ended the reasoning itself, and
     with record=True the decisions (features, hidden states, actions, probabilities) that were not forced."""
     import torch
@@ -162,6 +167,8 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
         written = torch.zeros(rows, device="cuda")
         active = torch.ones(rows, dtype=torch.bool, device="cuda")
         tokens, depths, natural = [[] for _ in part], [[] for _ in part], [False] * rows
+        logps, gos, frees, probs = ([[] for _ in part] for _ in range(4))
+        p = None
         logs = []
         token = torch.zeros(rows, dtype=torch.long, device="cuda")
         for step in range(max(budgets) // BASE + 1):
@@ -190,7 +197,7 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             if mode == "rule":
                 go[:, 0] = x[:, 0, 3].exp() > threshold
                 go[:, 1] = deep == DEEP  # deep 3: a chosen token stops after the third loop
-            if mode == "gate" or probe is not None:
+            if mode in ("gate", "softgate", "softgate-greedy") or probe is not None:
                 # the model's own exit gate with the paper's rule: stop at the first loop where the cumulative exit
                 # probability reaches `quantile`; never fewer than 2 loops
                 stay = torch.ones(rows, device="cuda")
@@ -206,6 +213,12 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             if mode == "rand":
                 go[:, 0] = torch.rand(rows, device="cuda") < share
                 go[:, 1] = deep == DEEP
+            elif mode in ("softgate", "softgate-greedy"):
+                logit = lambda c: torch.log(c.clamp(1e-6, 1 - 1e-6)) - torch.log1p(-c.clamp(1e-6, 1 - 1e-6))
+                q = torch.tensor(quantile, device="cuda")
+                p = torch.sigmoid((logit(q) - torch.stack([logit(cdf[1]), logit(cdf[2])], 1)) / tau)
+                go = p > 0.5 if mode == "softgate-greedy" else torch.rand_like(p) < p
+                go[:, 1] &= deep == DEEP
             elif mode in ("ctrl", "sample"):
                 h = torch.stack(outs[1:3], 1)
                 with torch.no_grad():
@@ -222,17 +235,26 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
             if not active.any():
                 break
             token = (chosen / TEMPERATURE + noise.gumbel([keys[i] for i in part], step)).argmax(-1)
+            took = torch.log_softmax(chosen / TEMPERATURE, -1).gather(1, token[:, None])[:, 0]
             spent = torch.where(active, spent + depth, spent)
             written = torch.where(active, written + 1, written)
+            took_, go_, free_ = took.tolist(), go.tolist(), free.tolist()
+            p_ = p.tolist() if p is not None else None
             for r, (t, d, a) in enumerate(zip(token.tolist(), depth.tolist(), active.tolist())):
                 if a:
                     tokens[r].append(t)
                     depths[r].append(d)
+                    logps[r].append(took_[r])
+                    gos[r].append(go_[r])
+                    frees[r].append(free_[r])
+                    if p_ is not None:
+                        probs[r].append(p_[r])
                     if t in ends:
                         natural[r] = True
             active &= ~torch.tensor([n for n in natural], device="cuda")
         for r, i in enumerate(part):
-            out[i] = {"tokens": tokens[r], "depths": depths[r], "natural": natural[r]}
+            out[i] = {"tokens": tokens[r], "depths": depths[r], "natural": natural[r], "logp": logps[r],
+                      "go": gos[r], "free": frees[r], "p": probs[r]}
         if record:  # per row: features, hidden states and actions of the decisions that were not forced
             x, h, go, free = (torch.stack([entry[j] for entry in logs], 1) for j in (2, 3, 4, 5))
             for r, i in enumerate(part):
