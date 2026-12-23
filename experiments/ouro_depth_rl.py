@@ -216,7 +216,7 @@ def train(args):
     if args.start and (Path(args.start) / "optimizer.pt").exists():
         optimizer.load_state_dict(torch.load(Path(args.start) / "optimizer.pt", map_location="cuda"))
         say("optimizer state loaded", flush=True)
-    schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: min(1.0, (s + 1) / 10))
+    schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: min(1.0, (s + args.first_step + 1) / 10))
     weights = trunk + gate
     noise = Noise(sampler.lm_head.out_features, args.seed * 7_777_777)
     torch.manual_seed(args.seed * 1000 + rank)
