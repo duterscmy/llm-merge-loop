@@ -32,6 +32,7 @@ Evaluate saved steps with ouro_depth_controller.py eval --model STEP_DIR --group
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import math
 import os
@@ -197,7 +198,8 @@ def train(args):
     rank, world = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
     torch.cuda.set_device(int(os.environ.get("LOCAL_RANK", 0)))
     if world > 1:
-        dist.init_process_group("nccl")
+        # long budgets: ranks can finish sampling far apart (16k: > 10 min, the default timeout)
+        dist.init_process_group("nccl", timeout=datetime.timedelta(hours=3))
     say = print if rank == 0 else (lambda *a, **k: None)
     deadline = time.time() + 60 * args.minutes
     pool = json.loads(args.questions.read_text())
@@ -223,6 +225,8 @@ def train(args):
     loops = 4 if args.mode == "softgate" else 2
 
     def save(step, last=False):
+        """bf16 weights for evaluation; fp32 weights and the optimizer too (only the newest step keeps them), so that
+        a crashed or timed-out job can continue from the last save. Files are written under a temporary name first."""
         if rank:
             return
         folder = args.out / f"step-{step}"
@@ -230,12 +234,20 @@ def train(args):
         for file in Path(args.model).iterdir():
             if file.suffix in (".json", ".py", ".txt"):
                 shutil.copy(file, folder / file.name)
-        save_file({k: v.to(torch.bfloat16).contiguous().cpu() for k, v in policy.state_dict().items()},
-                  folder / "model.safetensors", metadata={"format": "pt"})
-        if last:
-            torch.save(optimizer.state_dict(), folder / "optimizer.pt")
-            save_file({k: v.contiguous().cpu() for k, v in policy.state_dict().items()}, folder / "fp32.safetensors",
-                      metadata={"format": "pt"})
+
+        def put(write, name):
+            write(folder / (name + ".tmp"))
+            os.replace(folder / (name + ".tmp"), folder / name)
+
+        put(lambda f: save_file({k: v.to(torch.bfloat16).contiguous().cpu() for k, v in policy.state_dict().items()},
+                                f, metadata={"format": "pt"}), "model.safetensors")
+        put(lambda f: save_file({k: v.contiguous().cpu() for k, v in policy.state_dict().items()}, f,
+                                metadata={"format": "pt"}), "fp32.safetensors")
+        put(lambda f: torch.save(optimizer.state_dict(), f), "optimizer.pt")
+        for older in args.out.glob("step-*"):
+            if older != folder and int(older.name.split("-")[1]) < step:
+                for name in ("fp32.safetensors", "optimizer.pt"):
+                    (older / name).unlink(missing_ok=True)
         print("saved", folder, flush=True)
 
     args.out.mkdir(parents=True, exist_ok=True)
