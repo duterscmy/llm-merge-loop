@@ -1,40 +1,40 @@
-# CoMe + Loop experiment handoff
+# llm-merge-loop
 
-研究问题：用 CoMe 合并相邻层后，让合并层共享权重并重复执行，再用未压缩的 dense 模型做恢复性蒸馏。CoMe 原论文是 Wang et al., *Layer as Puzzle Pieces*, NeurIPS 2025。[论文](https://arxiv.org/abs/2510.15304) · [CoMe 上游](https://github.com/WangFei-2019/CoMe)
+循环（looped）语言模型相关的三个项目。文档都在 `docs/` 下，按项目分目录，目录内按阅读顺序编号。
+代码在 `experiments/`，Slurm 脚本在 `scripts/slurm/`，原始结果（JSON、日志）在 `results/`。
 
-## 已完成的实验
+## 1. Ouro 预算控制：循环模型的深度与推理长度（当前主线，2026-12-16 起）
 
-| Llama-2-7B 方法 | WikiText-2 PPL ↓ | C4 PPL ↓ | 6 项 Commonsense 平均 ↑ |
-|---|---:|---:|---:|
-| Dense | 5.4683 | 7.2667 | 64.8312 |
-| CoMe 32→29 | 6.2328 | 8.5494 | 62.5668 |
-| CoMe + Loop，未蒸馏 | 7.0656 | 9.6489 | 61.8538 |
-| 组末端蒸馏 + Loop，10k | 6.5150 | 8.7577 | 62.3763 |
-| 逐次蒸馏 + Loop，10k | 6.5239 | 8.7643 | 62.4665 |
-| 组末端蒸馏 + Loop，长训已评估 checkpoint | 6.4826 | 8.7092 | 62.5231 |
+在 Ouro-1.4B-Thinking 上，给定推理算力预算（总循环轮数），学习每个词元循环几轮、推理写多长。
 
-蒸馏把 Loop 表现拉回到接近 CoMe merged。已评估的 Loop checkpoint 在两项 PPL 上仍比 CoMe merged 高，长训相对 10k 的增益较小。10k 公平对照的末段曲线都趋平，组末端方案略优。长训外部评估使用 step 201,400，训练日志中最低 dev PPL 出现在 step 241,700。
+| 文件 | 类别 | 内容 |
+|---|---|---|
+| [01-proposal.md](docs/ouro-budget/01-proposal.md) | proposal | Think Deeper or Think Longer?（导师的研究计划） |
+| [02-motivation.md](docs/ouro-budget/02-motivation.md) | motivation | 动机实验：Ouro 2/3/4 轮与 Qwen3-1.7B，不限预算到 32k 词元（2026-12-24） |
+| [03-pilot-no-training.md](docs/ouro-budget/03-pilot-no-training.md) | 小规模实验，不训练 | 实验一、二、三、七、九：固定轮数、按题/按词元选轮数、难题摸底、熵规则（含九个实验的总结论） |
+| [04-pilot-training-and-rl.md](docs/ouro-budget/04-pilot-training-and-rl.md) | 小规模实验，训练（含 RL） | 实验四、五、六、八：蒸馏、写完训练、GSM8K/MATH 上的预算 RL、RL 控制器 |
+| [05-data-survey.md](docs/ouro-budget/05-data-survey.md) | 数据调研 | 预算 RL 用什么训练和评测数据（2026-12-21） |
+| [06-plan.md](docs/ouro-budget/06-plan.md) | 计划 | 现状、论文定位、后续计划、评估协议（2026-12-22） |
+| [07-main-setup-and-baselines.md](docs/ouro-budget/07-main-setup-and-baselines.md) | 正式实验，无 RL | Zenith 环境、DAPO 训练数据、原模型完整测试集基线、代码检查 |
+| [08-main-rl-results.md](docs/ouro-budget/08-main-rl-results.md) | 正式实验，RL | 预算 4096 与 16384 的动态深度预算 RL 结果（2026-12-23 起，进行中） |
 
-- [完整历史结果](results/COMPLETE_EXPERIMENT_RESULTS.md)，含每项 Commonsense、随机/均匀 Loop、Mistral 和收敛分析。
-- [组末端曲线数据](results/distillation-convergence/endpoint-10k.json) · [逐次曲线数据](results/distillation-convergence/aggressive-10k.json)。
-- [Qwen 迁移 TODO](TODO.md)。
-- [Qwen3-8B-Base 结果](results/QWEN3_EXPERIMENT_RESULTS.md)，含合并方法搜索、门控/LoRA loop、不 loop 对照、学习率扫描与长训。
+## 2. Ouro 测试时自适应（另一个 proposal，2026-12 上旬，已结束）
 
-Arrhenius 的 Qwen 作业 `5782869` 已取消。Qwen3-8B-Base 下载、36→35 单次试合并和 Dense 前向均已完成。取消时正在重载 merged checkpoint，Loop 前向、36→33 合并及恢复训练均待验证。单次试合并的映射在 `results/qwen3-paused/`。
+| 文件 | 类别 | 内容 |
+|---|---|---|
+| [01-proposal.md](docs/ouro-tta/01-proposal.md) | proposal | Test-Time Adaptation of Recurrent Dynamics |
+| [02-results.md](docs/ouro-tta/02-results.md) | 实验 | 按输入调循环动态没有空间；逐词元选轮数有空间但收益是少算 |
 
-仓库包含代码、脚本、结果、历史配置和带本地补丁的 CoMe 源码。上游基点为 `7bb695adba4b69df45020e281348e99739824c39`。`archive/arrhenius/` 中的 Slurm 脚本与说明保留原站点配置，供审计复现。模型权重、训练状态、数据缓存和集群日志不在交接包内。Llama-2 的历史蒸馏 checkpoint 之前已清理，重跑时需要从 dense 和 CoMe 合并重新开始。历史 JSON 含原机器路径，公开前请审阅。
+## 3. 剪枝 / 合并后再循环：dense 转 loop（2026-10 至 12 月中，已结束）
 
-## 在新服务器接续
+| 文件 | 类别 | 内容 |
+|---|---|---|
+| [01-handoff-come-loop.md](docs/prune-merge-loop/01-handoff-come-loop.md) | 交接说明 | CoMe 合并 + loop 实验交接（原 README） |
+| [02-results-come-llama2.md](docs/prune-merge-loop/02-results-come-llama2.md) | 实验 | Llama-2-7B 上 CoMe 合并 + loop + 蒸馏 |
+| [03-todo-qwen3.md](docs/prune-merge-loop/03-todo-qwen3.md) | 待办 | Qwen3 恢复实验 TODO |
+| [04-results-qwen3-merge-loop.md](docs/prune-merge-loop/04-results-qwen3-merge-loop.md) | 实验 | Qwen3-8B 合并 + loop + 蒸馏 |
+| [05-survey-dense-to-loop.md](docs/prune-merge-loop/05-survey-dense-to-loop.md) | 调研 | dense 转 loop 相关工作 |
+| [06-results-prune-then-loop.md](docs/prune-merge-loop/06-results-prune-then-loop.md) | 实验 | Qwen3-8B 先剪枝再循环：免训练与蒸馏恢复 |
+| [07-survey-prune-width-then-loop.md](docs/prune-merge-loop/07-survey-prune-width-then-loop.md) | 调研 | 先剪宽度再 loop 的相关工作（子调研在 `07-survey-notes/`） |
 
-先准备 Python 3.11 和适配新机的 CUDA PyTorch。Qwen 路径在旧服务器使用 PyTorch 2.6.0、Transformers 4.51.3、Tokenizers 0.21.4。GPU 相关安装及运行在新服务器的 GPU 环境中执行。
-
-```bash
-python -m pip install -r requirements-qwen3.txt
-bash scripts/qwen3_smoke.sh
-bash scripts/qwen3_pilot.sh prepare
-bash scripts/qwen3_pilot.sh loop-c4
-bash scripts/qwen3_pilot.sh loop-mixed
-bash scripts/qwen3_pilot.sh merge-mixed
-```
-
-上面是顺序执行示例。用 Slurm 时，把每条命令放入有 GPU allocation 的脚本，并使用新站点的 account、partition 和环境激活方式。三个训练组都依赖 `prepare` 成功，之后可以各用一张 GPU 独立跑。恢复同一组时重新运行同名模式，保留该组 `state/last.pt` 及原始配置。
+各实验子目录下的 `results/*/REPORT.md` 是单次运行的原始报告，没有移动。

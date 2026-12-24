@@ -1,7 +1,7 @@
 # Ouro 上的自适应门控与自适应循环次数
 
 模型 Ouro-1.4B（24 层，共循环 4 轮），权重全程冻结。共用约 3.2 个 A100 小时。
-第一部分检验 `proposals/test-time-adaptation-of-recurrent-dynamics.md`；第二部分是它没有空间之后改做的“逐词元决定循环几轮”。
+第一部分检验 [01-proposal.md](01-proposal.md)；第二部分是它没有空间之后改做的“逐词元决定循环几轮”。
 
 ## 结论
 

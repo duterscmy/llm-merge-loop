@@ -1,6 +1,6 @@
 # Direct prior work on "prune width (or sparsify), then loop depth" for pretrained LLMs
 
-Research date: 2026-12-09. Scope: works that combine pruning of a pretrained model (structured width / heads / experts, and after the coordinator's scope change also unstructured / N:M sparsity) with looping / layer weight sharing. Works already covered in `DENSE_TO_LOOP_SURVEY.md` (RRT, Concertina, FoldGPT, DeltaLLM, Retrofitted Recurrence, LoopUS, UpLoop, No Free Loop, Ouroboros, Basis Sharing, MASA, etc.) are only mentioned where something new about them was checked.
+Research date: 2026-12-09. Scope: works that combine pruning of a pretrained model (structured width / heads / experts, and after the coordinator's scope change also unstructured / N:M sparsity) with looping / layer weight sharing. Works already covered in [05-survey-dense-to-loop.md](../05-survey-dense-to-loop.md) (RRT, Concertina, FoldGPT, DeltaLLM, Retrofitted Recurrence, LoopUS, UpLoop, No Free Loop, Ouroboros, Basis Sharing, MASA, etc.) are only mentioned where something new about them was checked.
 
 Reading-depth legend used below: **[HTML]** = read the arXiv HTML full text via a fetch tool (numbers came through a summarising fetcher, so check against the PDF before quoting); **[ABS]** = read the arXiv abstract page only; **[SNIP]** = only search-engine snippet or secondary summary.
 

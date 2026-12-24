@@ -1,6 +1,6 @@
 # Trading parameters for looped compute: when does "narrower model + more loops" pay off?
 
-Compiled 2026-12-09. Scope: the parameter-vs-compute trade-off and width, complementing `DENSE_TO_LOOP_SURVEY.md` (which already covers RRT, Concertina, DeltaLLM, UpLoop, LoopUS, Closing the Loop, There Is No Free Loop, GLM-5.4). Results already in that survey are not repeated here.
+Compiled 2026-12-09. Scope: the parameter-vs-compute trade-off and width, complementing [05-survey-dense-to-loop.md](../05-survey-dense-to-loop.md) (which already covers RRT, Concertina, DeltaLLM, UpLoop, LoopUS, Closing the Loop, There Is No Free Loop, GLM-5.4). Results already in that survey are not repeated here.
 
 **How each source was read.** Labels used below:
 - **[HTML-partial]**: arXiv HTML full text, read through a fetch tool that summarises the page. Only the first ~100k characters were covered, so appendix numbers may be missing.

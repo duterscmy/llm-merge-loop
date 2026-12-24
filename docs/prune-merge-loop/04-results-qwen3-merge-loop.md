@@ -182,7 +182,7 @@ Commonsense 为六个 zero-shot 任务的准确率（%，越高越好）：ARC-E
 - Commonsense 只评估了 36→33 的 9 个核心配置；36→30、36→27 只有 WikiText-2 PPL。没有评估 C4 PPL。
 - 蒸馏只更新合并层，其他层冻结。
 - 这里的 loop 是单层重复执行两遍，没有试过 GLM 或 LOOM 那种循环一整段连续层的设计。
-- 绝对 PPL 不能和 Llama-2 的历史结果（[COMPLETE_EXPERIMENT_RESULTS.md](COMPLETE_EXPERIMENT_RESULTS.md)）直接比较，Llama-2 上也没有做过"只合并 + 同样学习率"的对齐对照。
+- 绝对 PPL 不能和 Llama-2 的历史结果（[02-results-come-llama2.md](02-results-come-llama2.md)）直接比较，Llama-2 上也没有做过"只合并 + 同样学习率"的对齐对照。
 
 ## 没有写进正文的实验
 
@@ -195,7 +195,7 @@ Commonsense 为六个 zero-shot 任务的准确率（%，越高越好）：ARC-E
 - 合并层学习率 5e-6 的早期结果：学习率偏低，会夸大门控和 LoRA 的作用，已从正文移除。
 - 蒸馏数据换成 C4/Wiki-Rewrite 混合或纯 Wiki-Rewrite：对 CoMe + 直接 loop 的差别在 0.6 以内。
 
-Commonsense 的原始结果在 [qwen3-commonsense/](qwen3-commonsense/REPORT.md)。各轮的完整表格：[36→33 CoMe 变体](qwen3-search/REPORT.md) · [36→33 选层规则](qwen3-search-selectors/REPORT.md) · [36→30](qwen3-search-selectors-r6/REPORT.md) · [36→27](qwen3-search-selectors-r9/REPORT.md)。
+Commonsense 的原始结果在 [qwen3-commonsense/](../../results/qwen3-commonsense/REPORT.md)。各轮的完整表格：[36→33 CoMe 变体](../../results/qwen3-search/REPORT.md) · [36→33 选层规则](../../results/qwen3-search-selectors/REPORT.md) · [36→30](../../results/qwen3-search-selectors-r6/REPORT.md) · [36→27](../../results/qwen3-search-selectors-r9/REPORT.md)。
 
 ## 复现
 
