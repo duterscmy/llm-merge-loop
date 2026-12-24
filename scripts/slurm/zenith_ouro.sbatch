@@ -35,7 +35,12 @@ PYPATH=$R
 # Slurm hands the AMD GPUs over as ROCR_VISIBLE_DEVICES, which --cleanenv drops: pass them as HIP_VISIBLE_DEVICES.
 # An env file, not --env, because --env splits a list of GPUs on its commas.
 ENVFILE=$(mktemp "$P/cache/ouro/env.XXXXXX")
-trap 'rm -f "$ENVFILE"' EXIT
+# vLLM's compile cache key ignores hf_overrides, so a run with another --depth loads a graph compiled for a
+# different loop count and dies ("too many values to unpack"): give each --depth its own OURO_VLLM_CACHE.
+# A torch compile cache per job: jobs on the same node with different loop counts shared /tmp/torchinductor_$USER
+# and loaded each other's compiled graphs ("too many values to unpack").
+INDUCTOR=/tmp/torchinductor-$SLURM_JOB_ID
+trap 'rm -rf "$ENVFILE" "$INDUCTOR"' EXIT
 cat > "$ENVFILE" <<ENV
 HIP_VISIBLE_DEVICES="$GPUS"
 HOME=$HOME
@@ -46,8 +51,9 @@ HF_HOME=$P/cache/hf
 HF_HUB_OFFLINE=1
 TRANSFORMERS_OFFLINE=1
 TOKENIZERS_PARALLELISM=false
-VLLM_CACHE_ROOT=$P/cache/ouro/vllm
+VLLM_CACHE_ROOT=${OURO_VLLM_CACHE:-$P/cache/ouro/vllm}
 TRITON_CACHE_DIR=$P/cache/ouro/triton
+TORCHINDUCTOR_CACHE_DIR=$INDUCTOR
 ENV
 
 echo "job=$SLURM_JOB_ID node=$(hostname) git=$(git rev-parse --short HEAD) env=${OURO_ENV:-vllm} gpus=$GPUS module=$MODULE args=$*"
