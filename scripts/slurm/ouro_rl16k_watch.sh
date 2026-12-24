@@ -12,7 +12,7 @@ while true; do
     [ -f $R/$RUN/step-$step/model.safetensors ] || continue
     tag=$RUN-$step; grep -qx $tag $done_list && continue
     sleep 60  # let the save finish
-    id=$(OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/$RUN/step-$step sbatch --parsable \
+    id=$(OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/$RUN/step-$step sbatch --parsable \
       -J ouro-dev16k-$tag -t 08:00:00 scripts/slurm/zenith_ouro.sbatch eval --group $GROUP --quantile 0.2857 \
       --budgets 16384 --answer-depth 4 --questions results/ouro-dapo/dev.json --samples 2 --memory 230 \
       --out $R/dev/$RUN-step-$step/$GROUP)

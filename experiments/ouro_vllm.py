@@ -6,6 +6,8 @@ as in ouro_depth_length.py). One reasoning trace per sample up to --longest toke
 the model is asked for the boxed answer (greedy, at most 64 tokens). Files: think.jsonl and answer.jsonl in --out,
 in the format ouro_loop_distill.py report reads.
 
+Also runs ordinary models (e.g. Qwen3-1.7B in thinking mode) with --depth 0.
+
   sample  --questions FILE --depth 2 --longest 1024 --cuts 512 1024 --samples 2 --out DIR [--say-budget]
 """
 
@@ -24,7 +26,7 @@ def main():
     parser.add_argument("--work", type=Path, help="unused, for the shared sbatch script")
     parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--part", type=int, nargs=2, default=(0, 0))
-    parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument("--depth", type=int, default=2, help="loops per token (Ouro); 0 for a model without loops")
     parser.add_argument("--longest", type=int, default=1024)
     parser.add_argument("--cuts", type=int, nargs="+", default=[1024])
     parser.add_argument("--samples", type=int, default=1)
@@ -45,7 +47,7 @@ def main():
     questions = json.loads(args.questions.read_text())[first:last or None]
     prompts = {q["id"]: prompt(q["question"], args.longest if args.say_budget else None) for q in questions}
     longest_prompt = max(map(len, prompts.values()))
-    llm = LLM(model=args.model, dtype="bfloat16", trust_remote_code=True, seed=args.seed, hf_overrides={"total_ut_steps": args.depth},
+    llm = LLM(model=args.model, dtype="bfloat16", trust_remote_code=True, seed=args.seed, hf_overrides={"total_ut_steps": args.depth} if args.depth else None,
               max_model_len=longest_prompt + args.longest + 64 + 8, gpu_memory_utilization=0.88,
               enable_prefix_caching=True)
     args.out.mkdir(parents=True, exist_ok=True)
