@@ -259,7 +259,7 @@ def train(args):
         prompts, keys = [], []
         for j, q in enumerate(mine):
             for k in range(args.group):
-                prompts.append(prompt(q["question"], args.budget))
+                prompts.append(prompt(q["question"], args.prompt_budget or args.budget))
                 keys.append(((step * world + rank) * args.questions_per_gpu + j) * args.group + k)
         traces = generate(sampler, prompts, [args.budget] * len(prompts), keys, noise, args.mode,
                           memory=args.memory * 1e9, quantile=args.quantile, tau=args.tau)
@@ -359,6 +359,8 @@ def main():
     parser.add_argument("--tau", type=float, default=1.0, help="softness of the depth decisions, in logit units")
     parser.add_argument("--answer-depth", type=int, default=4)
     parser.add_argument("--plain-prompt", action="store_true", help="do not state the budget in the prompt")
+    parser.add_argument("--prompt-budget", type=int, help="budget (loops) stated in the prompt; default --budget. "
+                        "Lets fixed-2 training cut at the loops the gate spends at test time while the prompt matches the test")
     parser.add_argument("--group", type=int, default=8)
     parser.add_argument("--questions-per-gpu", type=int, default=8)
     parser.add_argument("--steps", type=int, default=200)
