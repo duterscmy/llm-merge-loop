@@ -452,7 +452,8 @@ def evaluate(args):
     for i in chosen:
         for n in range(args.samples):
             prompts.append(prompt(questions[i]["question"], b))
-            keys.append(i * 16 + n)
+            # "index": the question's position in the full file, so a subset draws the same samples as the full run
+            keys.append(questions[i].get("index", i) * 16 + n)
             names.append((i, n))
     began = time.time()
     traces = generate(model, prompts, [b] * len(prompts), keys, noise, args.group, controller, share=args.share,
