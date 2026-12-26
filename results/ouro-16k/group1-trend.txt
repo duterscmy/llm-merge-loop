@@ -1,0 +1,18 @@
+== all of group 1: 924 samples, 280 questions (accuracy = mean over questions)
+run | all | aime-2024 | aime-2025 | amc-2023 | math-500 | olympiad | finished | tokens | loops
+original + gate | 20.3 | 1.2 | 2.7 | 12.5 | 36.2 | 18.8 | 0% | 6743 | 16384
+4096 softgate (16k step 0) | 22.3 | 3.1 | 3.1 | 9.4 | 36.2 | 21.5 | 28% | 6121 | 14760
+warm step 75 | 23.9 | 1.9 | 3.6 | 9.4 | 41.5 | 22.5 | 22% | 5945 | 15201
+warm step 100 | 24.6 | 0.6 | 2.2 | 18.8 | 36.2 | 24.6 | 19% | 6018 | 15414
+warm step 150 | (incomplete: 508 samples)
+from original step 75 | 21.2 | 0.6 | 0.0 | 15.6 | 35.1 | 20.5 | 6% | 6868 | 16117
+
+== MATH-500 + OlympiadBench part of group 1: 508 samples, 254 questions (accuracy = mean over questions)
+run | all | math-500 | olympiad | finished | tokens | loops
+original + gate | 22.0 | 36.2 | 18.8 | 0% | 6765 | 16384
+4096 softgate (16k step 0) | 24.2 | 36.2 | 21.5 | 41% | 5753 | 13851
+warm step 75 | 26.0 | 41.5 | 22.5 | 33% | 5670 | 14492
+warm step 100 | 26.8 | 36.2 | 24.6 | 30% | 5766 | 14774
+warm step 150 | 25.8 | 38.3 | 22.9 | 31% | 6014 | 14918
+from original step 75 | 23.2 | 35.1 | 20.5 | 11% | 6821 | 15948
+

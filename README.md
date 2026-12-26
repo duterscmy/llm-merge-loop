@@ -17,6 +17,7 @@
 | [06-plan.md](docs/ouro-budget/06-plan.md) | 计划 | 现状、论文定位、后续计划、评估协议（2026-12-22） |
 | [07-main-setup-and-baselines.md](docs/ouro-budget/07-main-setup-and-baselines.md) | 正式实验，无 RL | Zenith 环境、DAPO 训练数据、原模型完整测试集基线、代码检查 |
 | [08-main-rl-results.md](docs/ouro-budget/08-main-rl-results.md) | 正式实验，RL | 预算 4096 与 16384 的动态深度预算 RL 结果（2026-12-23 起，进行中） |
+| [09-status-for-paper.md](docs/ouro-budget/09-status-for-paper.md) | 现状总结 | 供评估能否写论文：方法、站得住和站不住的结果、缺口、可能的故事（2026-12-26） |
 
 ## 2. Ouro 测试时自适应（另一个 proposal，2026-12 上旬，已结束）
 
