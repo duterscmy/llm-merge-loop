@@ -466,6 +466,11 @@ def evaluate(args):
         for (i, n), t, a in zip(names, traces, found):
             print(json.dumps({"key": f"{questions[i]['id']}/{n}", "budget": b, **summary(t), "answer": a,
                               "correct": bool(same(a, questions[i]["target"]))}), file=file)
+    if args.save_depths:  # the token and loop count of every reasoning token, e.g. to replay them for timing
+        with (args.out / f"depths-{args.group}-{b}-{first}.jsonl").open("w") as file:
+            for (i, n), t, p in zip(names, traces, prompts):
+                print(json.dumps({"key": f"{questions[i]['id']}/{n}", "prompt": p, "tokens": t["tokens"],
+                                  "depths": t["depths"]}), file=file)
     print(f"{len(traces)} traces in {thought:.0f} s, answers {time.time() - began - thought:.0f} s", flush=True)
 
 
@@ -648,6 +653,7 @@ def main():
     parser.add_argument("--quantile", type=float, default=0.5, help="gate: cumulative exit probability to stop at")
     parser.add_argument("--deep", type=int, choices=[3, 4], default=DEEP, help="rule, rand: loops of a chosen token")
     parser.add_argument("--part", type=int, nargs=2, default=(0, 0))
+    parser.add_argument("--save-depths", action="store_true", help="eval: also write prompt, tokens and depths per trace")
     parser.add_argument("--samples", type=int, default=2)
     parser.add_argument("--group-size", dest="group_size", type=int, default=8)
     parser.add_argument("--questions-per-gpu", type=int, nargs="+", default=[16, 8], help="train: per budget")

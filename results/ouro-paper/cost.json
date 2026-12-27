@@ -1,0 +1,1024 @@
+{
+ "fixed depth curves (motivation traces; mean serial loops = W, 5-benchmark accuracy)": {
+  "2": [
+   [
+    1021,
+    17.0
+   ],
+   [
+    1984,
+    27.0
+   ],
+   [
+    3684,
+    35.1
+   ],
+   [
+    6586,
+    42.1
+   ],
+   [
+    11365,
+    47.3
+   ],
+   [
+    18144,
+    50.4
+   ],
+   [
+    21698,
+    51.1
+   ]
+  ],
+  "3": [
+   [
+    1532,
+    18.6
+   ],
+   [
+    2965,
+    30.7
+   ],
+   [
+    5433,
+    41.4
+   ],
+   [
+    9397,
+    51.6
+   ],
+   [
+    15315,
+    58.0
+   ],
+   [
+    23006,
+    62.2
+   ],
+   [
+    26555,
+    63.4
+   ]
+  ],
+  "4": [
+   [
+    2042,
+    18.3
+   ],
+   [
+    3958,
+    29.8
+   ],
+   [
+    7247,
+    42.5
+   ],
+   [
+    12461,
+    53.5
+   ],
+   [
+    20084,
+    60.0
+   ],
+   [
+    29721,
+    65.3
+   ],
+   [
+    33913,
+    66.1
+   ]
+  ]
+ },
+ "runs": {
+  "4096 original + gate": {
+   "accuracy": 39.4,
+   "T": 1554.6,
+   "S": 3735.7,
+   "W low": 3735.7,
+   "W random": 5805.1,
+   "W high": 6059.2,
+   "W random, cap 3 loops": 4662.1,
+   "4-loop tokens %": 0.6,
+   "deeper tokens %": 39.8,
+   "W random / S": 1.554,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.4,
+    "2": 2.65,
+    "4": 2.89,
+    "8": 3.03,
+    "16": 3.09
+   },
+   "W high / S": 1.622,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 35.3,
+     "gated minus best": [
+      4.1,
+      2.7,
+      5.6
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 36.4,
+     "gated minus best": [
+      2.9,
+      1.6,
+      4.4
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.2,
+     "gated minus best": [
+      2.2,
+      0.9,
+      3.5
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.0,
+     "gated minus best": [
+      1.4,
+      0.2,
+      2.7
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.6,
+     "gated minus best": [
+      0.8,
+      -0.3,
+      2.1
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.7,
+     "gated minus best": [
+      0.7,
+      -0.5,
+      1.9
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 39.4,
+     "gated minus best": [
+      -0.0,
+      -1.1,
+      1.2
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 40.7,
+     "gated minus best": [
+      -1.3,
+      -2.6,
+      -0.0
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 41.9,
+     "gated minus best": [
+      -2.6,
+      -3.9,
+      -1.3
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.3,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 42.6,
+     "gated minus best": [
+      -3.2,
+      -4.6,
+      -1.9
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 43.4,
+     "gated minus best": [
+      -4.0,
+      -5.4,
+      -2.6
+     ]
+    }
+   }
+  },
+  "4096 fixed-2 RL + gate (q 0.2857)": {
+   "accuracy": 44.3,
+   "T": 1478.0,
+   "S": 3518.0,
+   "W low": 3518.0,
+   "W random": 5419.9,
+   "W high": 5682.6,
+   "W random, cap 3 loops": 4432.0,
+   "4-loop tokens %": 0.4,
+   "deeper tokens %": 37.1,
+   "W random / S": 1.541,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.38,
+    "2": 2.61,
+    "4": 2.86,
+    "8": 3.01,
+    "16": 3.06
+   },
+   "W high / S": 1.615,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 34.5,
+     "gated minus best": [
+      9.8,
+      7.6,
+      12.0
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 35.7,
+     "gated minus best": [
+      8.6,
+      6.5,
+      10.7
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 36.2,
+     "gated minus best": [
+      8.1,
+      6.1,
+      10.1
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 36.9,
+     "gated minus best": [
+      7.4,
+      5.6,
+      9.3
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.5,
+     "gated minus best": [
+      6.8,
+      5.1,
+      8.7
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.6,
+     "gated minus best": [
+      6.7,
+      5.0,
+      8.5
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.3,
+     "gated minus best": [
+      6.0,
+      4.4,
+      7.7
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 39.6,
+     "gated minus best": [
+      4.7,
+      3.2,
+      6.2
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 40.8,
+     "gated minus best": [
+      3.5,
+      2.1,
+      4.9
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.81,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 41.3,
+     "gated minus best": [
+      3.0,
+      1.6,
+      4.5
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 42.2,
+     "gated minus best": [
+      2.1,
+      0.8,
+      3.5
+     ]
+    }
+   }
+  },
+  "4096 fixed-2 RL + gate (q 0.2)": {
+   "accuracy": 45.4,
+   "T": 1542.0,
+   "S": 3486.3,
+   "W low": 3486.3,
+   "W random": 5416.5,
+   "W high": 5721.4,
+   "W random, cap 3 loops": 4622.2,
+   "4-loop tokens %": 0.2,
+   "deeper tokens %": 25.2,
+   "W random / S": 1.554,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.25,
+    "2": 2.44,
+    "4": 2.69,
+    "8": 2.92,
+    "16": 3.02
+   },
+   "W high / S": 1.641,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 34.4,
+     "gated minus best": [
+      11.0,
+      8.7,
+      13.4
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 35.6,
+     "gated minus best": [
+      9.8,
+      7.6,
+      12.1
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 36.1,
+     "gated minus best": [
+      9.2,
+      7.2,
+      11.4
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 36.8,
+     "gated minus best": [
+      8.6,
+      6.7,
+      10.8
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.3,
+     "gated minus best": [
+      8.0,
+      6.2,
+      10.1
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.5,
+     "gated minus best": [
+      7.9,
+      6.1,
+      9.9
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.2,
+     "gated minus best": [
+      7.2,
+      5.5,
+      9.1
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 39.5,
+     "gated minus best": [
+      5.9,
+      4.3,
+      7.6
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 40.7,
+     "gated minus best": [
+      4.7,
+      3.2,
+      6.2
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.93,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 41.3,
+     "gated minus best": [
+      4.1,
+      2.6,
+      5.6
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 42.3,
+     "gated minus best": [
+      3.0,
+      1.8,
+      4.4
+     ]
+    }
+   }
+  },
+  "4096 softgate + gate": {
+   "accuracy": 46.3,
+   "T": 1378.6,
+   "S": 3282.8,
+   "W low": 3282.8,
+   "W random": 5214.5,
+   "W high": 5412.1,
+   "W random, cap 3 loops": 4133.6,
+   "4-loop tokens %": 0.6,
+   "deeper tokens %": 36.5,
+   "W random / S": 1.588,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.37,
+    "2": 2.61,
+    "4": 2.86,
+    "8": 3.02,
+    "16": 3.09
+   },
+   "W high / S": 1.649,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 33.6,
+     "gated minus best": [
+      12.7,
+      10.3,
+      15.3
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 34.9,
+     "gated minus best": [
+      11.4,
+      9.1,
+      13.9
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 35.4,
+     "gated minus best": [
+      10.9,
+      8.6,
+      13.3
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 35.9,
+     "gated minus best": [
+      10.4,
+      8.1,
+      12.7
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 36.3,
+     "gated minus best": [
+      10.0,
+      7.8,
+      12.2
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 2,
+     "best fixed accuracy": 36.4,
+     "gated minus best": [
+      9.9,
+      7.7,
+      12.1
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 37.1,
+     "gated minus best": [
+      9.2,
+      7.2,
+      11.4
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 38.4,
+     "gated minus best": [
+      7.9,
+      6.1,
+      9.9
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 39.6,
+     "gated minus best": [
+      6.7,
+      5.0,
+      8.6
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 2.16,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 40.6,
+     "gated minus best": [
+      5.7,
+      4.1,
+      7.5
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 41.3,
+     "gated minus best": [
+      5.0,
+      3.5,
+      6.8
+     ]
+    }
+   }
+  },
+  "16k original + gate": {
+   "accuracy": 58.4,
+   "T": 4537.7,
+   "S": 10800.2,
+   "W low": 10800.2,
+   "W random": 17739.8,
+   "W high": 18049.9,
+   "W random, cap 3 loops": 13611.0,
+   "4-loop tokens %": 0.5,
+   "deeper tokens %": 36.1,
+   "W random / S": 1.643,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.37,
+    "2": 2.6,
+    "4": 2.85,
+    "8": 3.01,
+    "16": 3.08
+   },
+   "W high / S": 1.671,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 53.5,
+     "gated minus best": [
+      5.0,
+      3.5,
+      6.5
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.7,
+     "gated minus best": [
+      3.7,
+      2.4,
+      5.1
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 55.3,
+     "gated minus best": [
+      3.2,
+      1.9,
+      4.5
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 55.8,
+     "gated minus best": [
+      2.6,
+      1.4,
+      3.9
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.3,
+     "gated minus best": [
+      2.2,
+      1.0,
+      3.5
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.4,
+     "gated minus best": [
+      2.1,
+      0.9,
+      3.4
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.9,
+     "gated minus best": [
+      1.6,
+      0.4,
+      2.8
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 57.8,
+     "gated minus best": [
+      0.6,
+      -0.6,
+      1.9
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 58.6,
+     "gated minus best": [
+      -0.2,
+      -1.3,
+      1.1
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.48,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 59.5,
+     "gated minus best": [
+      -1.1,
+      -2.3,
+      0.2
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 59.7,
+     "gated minus best": [
+      -1.3,
+      -2.5,
+      -0.0
+     ]
+    }
+   }
+  },
+  "16k 4096 fixed-2 RL + gate": {
+   "accuracy": 58.1,
+   "T": 3991.8,
+   "S": 9427.6,
+   "W low": 9427.6,
+   "W random": 15479.3,
+   "W high": 15800.1,
+   "W random, cap 3 loops": 11973.2,
+   "4-loop tokens %": 0.4,
+   "deeper tokens %": 33.8,
+   "W random / S": 1.642,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.34,
+    "2": 2.57,
+    "4": 2.82,
+    "8": 2.99,
+    "16": 3.06
+   },
+   "W high / S": 1.676,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 51.7,
+     "gated minus best": [
+      6.5,
+      4.7,
+      8.4
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 52.9,
+     "gated minus best": [
+      5.2,
+      3.6,
+      6.9
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 53.5,
+     "gated minus best": [
+      4.6,
+      3.1,
+      6.3
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.1,
+     "gated minus best": [
+      4.1,
+      2.6,
+      5.7
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.5,
+     "gated minus best": [
+      3.6,
+      2.2,
+      5.2
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.6,
+     "gated minus best": [
+      3.5,
+      2.1,
+      5.1
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 55.1,
+     "gated minus best": [
+      3.0,
+      1.7,
+      4.5
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.1,
+     "gated minus best": [
+      2.1,
+      0.7,
+      3.5
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 57.0,
+     "gated minus best": [
+      1.2,
+      -0.2,
+      2.6
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.65,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 58.1,
+     "gated minus best": [
+      0.0,
+      -1.4,
+      1.5
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 58.3,
+     "gated minus best": [
+      -0.2,
+      -1.6,
+      1.2
+     ]
+    }
+   }
+  },
+  "16k softgate warm step 100": {
+   "accuracy": 58.1,
+   "T": 3716.4,
+   "S": 9344.4,
+   "W low": 9344.4,
+   "W random": 14739.3,
+   "W high": 14841.2,
+   "W random, cap 3 loops": 11147.9,
+   "4-loop tokens %": 1.6,
+   "deeper tokens %": 47.7,
+   "W random / S": 1.577,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.49,
+    "2": 2.76,
+    "4": 2.99,
+    "8": 3.12,
+    "16": 3.23
+   },
+   "W high / S": 1.588,
+   "same serial loops x kappa (time model): gated minus best fixed depth": {
+    "1.0": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 51.5,
+     "gated minus best": [
+      6.5,
+      4.9,
+      8.3
+     ]
+    },
+    "1.1": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 52.8,
+     "gated minus best": [
+      5.3,
+      3.8,
+      6.8
+     ]
+    },
+    "1.15": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 53.4,
+     "gated minus best": [
+      4.7,
+      3.3,
+      6.1
+     ]
+    },
+    "1.2": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.0,
+     "gated minus best": [
+      4.1,
+      2.9,
+      5.5
+     ]
+    },
+    "1.24": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.4,
+     "gated minus best": [
+      3.7,
+      2.5,
+      5.0
+     ]
+    },
+    "1.25": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 54.5,
+     "gated minus best": [
+      3.6,
+      2.4,
+      4.9
+     ]
+    },
+    "1.3": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 55.0,
+     "gated minus best": [
+      3.1,
+      1.9,
+      4.3
+     ]
+    },
+    "1.4": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.0,
+     "gated minus best": [
+      2.1,
+      0.9,
+      3.3
+     ]
+    },
+    "1.5": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 56.9,
+     "gated minus best": [
+      1.2,
+      0.1,
+      2.4
+     ]
+    }
+   },
+   "break-even ratio (kappa for time, W/S for total loops)": 1.65,
+   "same total loops W: gated minus best fixed depth": {
+    "W random": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 57.5,
+     "gated minus best": [
+      0.6,
+      -0.6,
+      1.7
+     ]
+    },
+    "W high": {
+     "best fixed depth": 3,
+     "best fixed accuracy": 57.6,
+     "gated minus best": [
+      0.5,
+      -0.7,
+      1.6
+     ]
+    }
+   }
+  },
+  "4096 original fixed 2": {
+   "accuracy": 36.0,
+   "T": 1853.9,
+   "S": 3707.7,
+   "W low": 3707.7,
+   "W random": 3707.7,
+   "W high": 3707.7,
+   "W random, cap 3 loops": 3707.7,
+   "4-loop tokens %": 0.0,
+   "deeper tokens %": 0.0,
+   "W random / S": 1.0,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.0,
+    "2": 2.0,
+    "4": 2.0,
+    "8": 2.0,
+    "16": 2.0
+   },
+   "W high / S": 1.0
+  },
+  "4096 fixed-2 RL": {
+   "accuracy": 39.0,
+   "T": 1753.6,
+   "S": 3507.1,
+   "W low": 3507.1,
+   "W random": 3507.1,
+   "W high": 3507.1,
+   "W random, cap 3 loops": 3507.1,
+   "4-loop tokens %": 0.0,
+   "deeper tokens %": 0.0,
+   "W random / S": 1.0,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.0,
+    "2": 2.0,
+    "4": 2.0,
+    "8": 2.0,
+    "16": 2.0
+   },
+   "W high / S": 1.0
+  },
+  "16k original fixed 2": {
+   "accuracy": 46.7,
+   "T": 5701.7,
+   "S": 11403.4,
+   "W low": 11403.4,
+   "W random": 11403.4,
+   "W high": 11403.4,
+   "W random, cap 3 loops": 11403.4,
+   "4-loop tokens %": 0.0,
+   "deeper tokens %": 0.0,
+   "W random / S": 1.0,
+   "serial loops per token, synchronous batch B": {
+    "1": 2.0,
+    "2": 2.0,
+    "4": 2.0,
+    "8": 2.0,
+    "16": 2.0
+   },
+   "W high / S": 1.0
+  }
+ }
+}

@@ -92,11 +92,16 @@
 
 ### 第 4 段 方法
 
-> 为此，我们把预算定义为所有推理词元的循环轮数之和。它类似 max length，但 max length 只数词元，我们的预算同时约束深度和长度。
+> 为此，我们把预算定义为所有推理词元的循环轮数之和，即串行轮数（serial loops）。它类似 max length，但 max length 只数词元，我们的预算同时约束深度和长度。
+> 它决定 batch 1 下的解码延迟，但不等于总计算量：前面浅层退出的词元在后面词元加深时要补算 KV（见 4.4 节）。
 > 在此基础上，我们提出 softgate：把退出门改为可采样的随机策略，在预算截断下用强化学习联合训练模型和退出门，奖励为答案是否正确，
 > 使模型同时学习写多长、每个词元循环几轮。
 
-**缺口 M5（审稿最大风险）：** 预算按选中的轮数记账，没有计入补算 KV 的开销（见第 4 节）。在 M5 出来前，不写"预算与实际计算量或延迟成正比"。
+**M5（成本口径，见 [11-cost-accounting.md](11-cost-accounting.md)）：**
+- 预算统计的是串行轮数 S，不是总计算量；补算后的总轮数 W 约为 S 的 1.6 倍。
+- 第 4 段要明确写"预算统计串行轮数，补算带来额外计算"，并给出 κ 和 W；不能只放附录。
+- 摘要和 introduction 里的 "compute budget" 改成 "serial-loop budget"。
+- 按 W，原模型 + 退出门不省计算，所以第 1、2 段"节省计算"的说法要改为"降低 batch 1 延迟"。
 
 ### 第 5 段 结果（M1、E1、E3 出来后定稿）
 
@@ -195,25 +200,47 @@
 - 已有代码支持 `rand` 模式，加深比例要设成和退出门相同（约 40% 的词元到 3 轮，少量到 4 轮）。
 - 约 **2 GPU 小时**。
 
-### M5 预算口径（审稿最大风险，必须做）
+### M5 成本口径（2026-12-28 改为复用现有结果，详见 [11-cost-accounting.md](11-cost-accounting.md)）
 
-现在的动态深度解码对每个词元都跑满 4 轮，只按选中的轮数记账。真实部署时如果只算选中的轮数，后面的词元加深时，前面浅层退出的词元
-缺少深层 KV，要补算。所以 06 里"预算与实际计算量、延迟成正比"的说法需要修正。
+不重跑正确率评估，也不训练。所有对比同时报三种成本：
+- serial loops：S；
+- total loops including KV completion：W，只有 W 可以叫 total compute；
+- wall-clock latency (batch size 1)。
 
-1. **三种口径都报：**
-   - (a) 名义轮数：已有，就是串行轮数；
-   - (b) 含 KV 补算的总轮数：需要逐词元深度序列，M1/M3 的新推理会保存，4096 的退出门和 softgate 再各跑一次保存，约 3 GPU 小时；
-   - (c) batch 1 和 batch 8 的实测延迟：需要一个只算选中轮数的解码实现。
-2. **不训练，测两种免补算的 KV 方案掉多少分：**
-   - (i) 缺失的深层 KV 用该词元最后一轮的 KV 代替；
-   - (ii) 屏蔽缺失的深层 KV。
+**已完成（CPU）：**
+- W 约为 S 的 1.55–1.64 倍。
+- **按 W，原模型 + 退出门不省计算：** 4096 下比固定 3 轮显著更差，−3.2 [−4.6, −1.9]；16k 下没有显著差异。
+- **按 batch 1 时间：** 打平点 κ 在 4096 下是 1.30，16k 下是 1.48；κ = 1.25 时 4096 下已没有显著差异。
+- batch 8 时每词元约 3.0 串行轮，时间优势基本消失。
 
-   在预算 4096 下，对原模型 + 退出门和 softgate 各跑完整测试集，共 4 组，约 **6 GPU 小时**。
-   需要改解码：每个词元只跑到它的深度，KV 缓存按轮分开，缺失位置用 (i) 或 (ii) 处理。
-3. **决策：**
-   - 掉分很小（区间含 0，且点估计在 1 分以内）：用方案 (i) 或 (ii) 部署，按总计算量报告，名义轮数就是真实计算量。
-   - 掉分大：主口径改为"串行轮数 / 延迟"，补算后的总计算量也如实报告，并写明 batch 变大时的边界。
-4. 延迟测试约 2 GPU 小时。M5 合计约 **11 GPU 小时**，另需约 1–2 天写解码代码。
+**待做：**
+- 第二步测速，得到实测 κ，约 0.95 GPU 小时，等确认、等集群；
+- 第四步，最多 3 轮的门，开发集约 1 GPU 小时，等确认。
+
+**论文 4.4 节英文草稿**（κ 等第二步实测后填入）：
+
+> **Cost accounting.** Our budget counts *serial loops*, $S=\sum_t d_t$, the number of loop passes run one after another
+> while decoding. It is not the total compute. When token $t$ continues to loop $k$, attention at that loop needs the
+> loop-$k$ keys and values of every earlier token, including tokens that stopped earlier. We compute these on demand,
+> in one batched pass together with the next token that reaches loop $k$, so every key and value is exact and accuracy
+> is unchanged. Each position $t$ is then computed to $\max_{s\ge t} d_s$ loops, and the *total loops including KV
+> completion* are $W=\sum_t \max_{s\ge t} d_s \ge S$. Only $W$ measures total compute.
+>
+> With the exit gate, $W$ is 1.55–1.64 times $S$: although only about 0.5% of tokens reach the fourth loop, they occur
+> throughout the trace and force almost every earlier position to be completed to that depth. Counted in $W$, the
+> untrained exit gate does not save compute. At budget 4096 it is 3.2 points [1.9, 4.6] below the best fixed depth
+> (three loops) at equal $W$; at 16k the difference is not significant (−1.1 [−2.3, +0.2]).
+>
+> In wall-clock latency at batch size 1, deferred completion costs a factor $\kappa$ = [measured] per serial loop
+> relative to fixed-depth decoding. The gate leads the best fixed depth at equal latency as long as $\kappa$ is below
+> 1.30 (budget 4096) or 1.48 (budget 16k); at the measured $\kappa$ the lead is [value, interval].
+>
+> These savings are specific to batch size 1. With synchronous batching, a decoding step lasts as long as the deepest
+> sequence in the batch needs. At batch size 8, the gate then averages about 3.0 serial loops per token, the same as
+> fixing three loops. Keeping the advantage needs depth-aware batching (e.g., Continuous Depth Batching), which we leave
+> to future work.
+>
+> We therefore claim reduced batch-1 latency, not reduced total compute, unless a result holds in $W$ as well.
 
 ### M6 截断冗余（支撑观察 2）
 
@@ -260,11 +287,11 @@
    - M6 的图；
    - E4 分组分析；
    - M1/M2 的作答脚本，以及保存逐词元深度的改动；
-   - M5 的解码代码。
+   - M5 的第二步测速脚本（`experiments/ouro_latency.py`，已写好）。
 2. **集群恢复后，零训练评估：**
-   - 第一批：E1（已排队）、M1 固定深度重答（3）、M1 退出门长推理（30）、M3（35）、M4（2）、E2（3）、M5（11）；
+   - 第一批：E1（已排队）、M1 固定深度重答（3）、M1 退出门长推理（30）、M3（35）、M4（2）、E2（3）、M5 测速（约 1，待确认）；
    - 第二批：E3（18）；
-   - 共约 100 GPU 小时。
+   - 共约 90 GPU 小时。
 3. **训练：** E6 长度惩罚 RL（23），属于 4096 实验，按新授权直接跑。E10 看 M1 和 E3 的结果再定；E5 暂停。
 4. **E7：** 2.6B 的 M1/M2，约 70 GPU 小时，在 1.4B 的 M1/M3 出结果后跑。
 

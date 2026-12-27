@@ -1,0 +1,32 @@
+[
+ {
+  "id": "olympiad-2739",
+  "question": "The solutions to the equation $x^{2}-180 x+8=0$ are $r_{1}$ and $r_{2}$. Compute\n\n$$\n\\frac{r_{1}}{\\sqrt[3]{r_{2}}}+\\frac{r_{2}}{\\sqrt[3]{r_{1}}}\n$$",
+  "target": "508",
+  "index": 831
+ },
+ {
+  "id": "aime-2025-8",
+  "question": "The parabola with equation $y=x^{2}-4$ is rotated $60^{\\circ}$ counterclockwise around the origin. The unique point in the fourth quadrant where the original parabola and its image intersect has $y$-coordinate $\\frac{a-\\sqrt{b}}{c}$, where $a$, $b$, and $c$ are positive integers, and $a$ and $c$ are relatively prime. Find $a+b+c$.",
+  "target": "62",
+  "index": 38
+ },
+ {
+  "id": "math-500-273",
+  "question": "In 1992, a scoop of gelato could be purchased in Italy for 1200 lire. The same gelato would have cost $\\$1.50$ in the U.S. At the equivalent exchange rate between the lire and the dollar, how many dollars would be equivalent to 1,000,000 lire?",
+  "target": "1250",
+  "index": 273
+ },
+ {
+  "id": "aime-2024-2",
+  "question": "Find the number of ways to place a digit in each cell of a 2x3 grid so that the sum of the two numbers formed by reading left to right is $999$ , and the sum of the three numbers formed by reading top to bottom is $99$ . The grid below is an example of such an arrangement because $8+991=999$ and $9+9+81=99$ . \\[\\begin{array}{|c|c|c|} \\hline 0 & 0 & 8 \\\\ \\hline 9 & 9 & 1 \\\\ \\hline \\end{array}\\]",
+  "target": "45",
+  "index": 2
+ },
+ {
+  "id": "amc-2023-13",
+  "question": "How many ordered pairs of positive real numbers $(a,b)$ satisfy the equation\n\\[(1+2a)(2+2b)(2a+b) = 32ab?\\]",
+  "target": "1",
+  "index": 73
+ }
+]
