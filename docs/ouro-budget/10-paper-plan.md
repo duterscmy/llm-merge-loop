@@ -200,7 +200,7 @@
 - 已有代码支持 `rand` 模式，加深比例要设成和退出门相同（约 40% 的词元到 3 轮，少量到 4 轮）。
 - 约 **2 GPU 小时**。
 
-### M5 成本口径（2026-12-28 改为复用现有结果，详见 [11-cost-accounting.md](11-cost-accounting.md)）
+### M5 成本口径（2026-12-27 改为复用现有结果，详见 [11-cost-accounting.md](11-cost-accounting.md)）
 
 不重跑正确率评估，也不训练。所有对比同时报三种成本：
 - serial loops：S；
