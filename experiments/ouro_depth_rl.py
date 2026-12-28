@@ -266,6 +266,9 @@ def train(args):
         sampled = time.time() - tick
         found = answers(sampler, prompts, traces, suffix, depth=args.answer_depth)
         reward = [float(same(a, mine[i // args.group]["target"])) for i, a in enumerate(found)]
+        if args.length_penalty:  # E6 baseline: correct traces lose up to alpha for length (tokens / budget-in-tokens)
+            cap = args.budget / loops
+            reward = [r * (1 - args.length_penalty * min(len(t["tokens"]) / cap, 1)) for r, t in zip(reward, traces)]
         batch, stats = [], torch.zeros(10, device="cuda")
         for j in range(len(mine)):
             group = range(j * args.group, (j + 1) * args.group)
@@ -373,6 +376,8 @@ def main():
     parser.add_argument("--memory", type=float, default=150, help="GB for keys and values while decoding")
     parser.add_argument("--minutes", type=float, default=600)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--length-penalty", type=float, default=0.0,
+                        help="alpha: a correct trace earns 1 - alpha * tokens / (budget / loops); wrong ones earn 0")
     parser.add_argument("--check-questions", type=int, default=8)
     args = parser.parse_args()
     {"check": check, "train": train}[args.stage](args)
