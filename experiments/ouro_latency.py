@@ -32,8 +32,8 @@ from experiments.ouro_exit import LOOPS, DeferCache
 
 @torch.no_grad()
 def replay(model, ids, tokens, depths, head):
-    """Decode `tokens` after the prefix `ids` with the given depths. Returns seconds, serial loops and the number of
-    token-loops run (completion included)."""
+    """Decode `tokens` after the prefix `ids` with the given depths. Returns seconds, serial loops, the number of
+    token-loops run (completion included) and the number of forwards that carried completed tokens."""
     body, width = model.model, len(ids)
     cache = DeferCache(len(body.layers), width + len(tokens) + 1)
     position = torch.arange(width + len(tokens) + 1, device="cuda")[None]
@@ -56,7 +56,7 @@ def replay(model, ids, tokens, depths, head):
         step(loop, state, position[:, :width])
     waiting = [None] * LOOPS
     forced = torch.tensor(tokens, device="cuda")[:, None, None]
-    work = 0
+    work = events = 0
     torch.cuda.synchronize()
     began = time.time()
     for t, d in enumerate(depths):
@@ -68,6 +68,7 @@ def replay(model, ids, tokens, depths, head):
             start = cache.length[loop]
             new = step(loop, batch, position[:, start:start + batch.shape[1]])
             work += batch.shape[1]
+            events += batch.shape[1] > 1
             if batch.shape[1] > 1 and loop + 1 < LOOPS:  # completed older tokens now wait for the next loop
                 older = new[:, :-1]
                 waiting[loop + 1] = older if waiting[loop + 1] is None else torch.cat([waiting[loop + 1], older], 1)
@@ -81,7 +82,7 @@ def replay(model, ids, tokens, depths, head):
             waiting[d] = x if waiting[d] is None else torch.cat([waiting[d], x], 1)
         model.lm_head(x).argmax(-1)  # the next token is forced, but its logits are paid for as in real decoding
     torch.cuda.synchronize()
-    return time.time() - began, sum(depths), work
+    return time.time() - began, sum(depths), work, events
 
 
 def completed(depths):
@@ -129,12 +130,12 @@ def main():
         for name, fixed in variants.items():
             depths = own if fixed is None else [fixed] * len(own)
             runs = [replay(model, ids, tokens, depths, head=(name == "gate")) for _ in range(args.repeats)]
-            seconds = statistics.median(s for s, _, _ in runs)
-            _, serial, work = runs[0]
+            seconds = statistics.median(r_[0] for r_ in runs)
+            _, serial, work, events = runs[0]
             row[name] = {"seconds": seconds, "ms per token": 1000 * seconds / len(depths),
-                         "S": serial, "W run": work, "ms per serial loop": 1000 * seconds / serial,
-                         "ms per total loop": 1000 * seconds / work, "spread": [min(s for s, _, _ in runs),
-                                                                               max(s for s, _, _ in runs)]}
+                         "S": serial, "completed token-loops": work - serial, "completion batches": events,
+                         "ms per serial loop": 1000 * seconds / serial,
+                         "spread": [min(r_[0] for r_ in runs), max(r_[0] for r_ in runs)]}
         if number == 0:
             continue  # warm-up
         g, f3 = row["gate"]["ms per serial loop"], row["fixed3"]["ms per serial loop"]
@@ -142,13 +143,26 @@ def main():
         row["kappa vs fixed2"] = g / row["fixed2"]["ms per serial loop"]
         row["kappa vs fixed4"] = g / row["fixed4"]["ms per serial loop"]
         row["gate readout share"] = 1 - row["gate-nohead"]["seconds"] / row["gate"]["seconds"]
-        row["completion share of loops"] = 1 - row["gate"]["S"] / row["gate"]["W run"]
+        # latency model in units of one token-loop: fixed depth d costs e + l*d per token (fit on fixed 2/3/4);
+        # whatever the gate trace costs beyond e*T + l*S is completion (gate-nohead) or readout (gate - gate-nohead)
+        n = len(own)
+        xs, ys = [2, 3, 4], [1000 * row[f"fixed{k}"]["seconds"] / n for k in (2, 3, 4)]
+        l = (ys[2] - ys[0]) / 2
+        e = statistics.mean(y - l * x for x, y in zip(xs, ys))
+        base = e * n + l * row["gate"]["S"]
+        nohead, full = 1000 * row["gate-nohead"]["seconds"], 1000 * row["gate"]["seconds"]
+        row["ms per loop (fit)"], row["ms per token outside loops (fit)"] = l, e
+        row["L/S (completion only)"] = 1 + (nohead - base) / (l * row["gate"]["S"])
+        row["L/S (completion + readout)"] = 1 + (full - base) / (l * row["gate"]["S"])
+        row["c: loops per completion batch"] = (nohead - base) / l / max(row["gate-nohead"]["completion batches"], 1)
+        row["completion batches per token"] = row["gate-nohead"]["completion batches"] / n
         results.append(row)
         print(json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items()
                           if not isinstance(v, dict)}), flush=True)
     summary = {}
     for field in ("kappa vs fixed3", "kappa vs fixed2", "kappa vs fixed4", "gate readout share",
-                  "completion share of loops"):
+                  "L/S (completion only)", "L/S (completion + readout)", "c: loops per completion batch",
+                  "completion batches per token", "ms per loop (fit)", "ms per token outside loops (fit)"):
         values = sorted(r[field] for r in results)
         summary[field] = {"median": statistics.median(values), "min": values[0], "max": values[-1]}
     for name in variants:

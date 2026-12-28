@@ -93,15 +93,14 @@
 ### 第 4 段 方法
 
 > 为此，我们把预算定义为所有推理词元的循环轮数之和，即串行轮数（serial loops）。它类似 max length，但 max length 只数词元，我们的预算同时约束深度和长度。
-> 它决定 batch 1 下的解码延迟，但不等于总计算量：前面浅层退出的词元在后面词元加深时要补算 KV（见 4.4 节）。
+> 真实成本按 batch 1 延迟计：前面浅层退出的词元在后面词元加深时要补算 KV，带来额外延迟，我们实测并计入（见 4.4 节）。
 > 在此基础上，我们提出 softgate：把退出门改为可采样的随机策略，在预算截断下用强化学习联合训练模型和退出门，奖励为答案是否正确，
 > 使模型同时学习写多长、每个词元循环几轮。
 
-**M5（成本口径，见 [11-cost-accounting.md](11-cost-accounting.md)）：**
-- 预算统计的是串行轮数 S，不是总计算量；补算后的总轮数 W 约为 S 的 1.6 倍。
-- 第 4 段要明确写"预算统计串行轮数，补算带来额外计算"，并给出 κ 和 W；不能只放附录。
-- 摘要和 introduction 里的 "compute budget" 改成 "serial-loop budget"。
-- 按 W，原模型 + 退出门不省计算，所以第 1、2 段"节省计算"的说法要改为"降低 batch 1 延迟"。
+**M5（成本口径，见 [11-cost-accounting.md](11-cost-accounting.md)；2026-12-28 起只看延迟，不看总计算量）：**
+- 预算统计串行轮数 S；真实成本是 batch 1 延迟 L，含补算延迟，预估 L/S ≈ 1.03–1.15，待实测。第 4 段要写明，不能只放附录。
+- 摘要和 introduction 里的 "compute budget" 改成 "serial-loop budget"；不写 "total compute" 或"节省计算"，写"降低 batch 1 延迟"。
+- **定位：** 逐词元退出在 batch 1 下省延迟是 Ouro 自带退出门的能力，不是本文贡献。本文贡献是预算下的分配规律和预算 RL。
 
 ### 第 5 段 结果（M1、E1、E3 出来后定稿）
 
@@ -109,9 +108,11 @@
 > 在预算 16384 下，正确率与原模型 + 退出门没有显著差异（−0.4 [−1.7, +1.0]），总轮数少 13%。
 > 收益主要来自紧预算下能写完；预算放宽后，正确率上的收益消失。
 
-- 和"固定 2 轮 RL + 退出门"比，两种阈值口径都要报：
-  - 同阈值：+2.0 [+0.9, +3.2]；
-  - 各自在开发集调好阈值：+0.9 [−0.1, +2.0]，即没有显著差异。
+- 和"固定 2 轮 RL + 退出门"比（2026-12-28 用户决定：不单列"都调"结果，改画阈值曲线）：
+  - 主结果用统一的默认阈值 q = 0.2857：+2.0 [+0.9, +3.2]。0.2857 是训练前在原模型上标定的，但也是 softgate 的训练阈值，要写明；
+  - 阈值曲线：测试集 q ∈ {0（固定 2 轮）, 0.1, 0.2, 0.2857, 0.4, 0.5}，三个模型，正文；开发集曲线放附录（`results/ouro-paper/qsweep-dev.png`）。
+    开发集上 softgate 在每个 q 都不低于固定 2 轮 RL，q ≥ 0.2857 时显著领先（+4.0 到 +4.9），q = 0.2 时没有显著差异（+1.7 [−1.3, +4.6]）。
+  - 测试集曲线缺的 22 个作业已排队（`scripts/slurm/ouro_rl4096_test_qcurve.sh`，约 33 GPU 小时，42925308–42925329）。
 - 16k 节省的计算不能归功于 softgate 或 16k 训练：只在 4096 训练的固定 2 轮 RL + 退出门，直接拿到 16k 也是 58.1，总轮数 9,428，
   比原模型少 12.7%；softgate 16k 第 100 步是 9,344。两者差 −0.1 [−1.7, +1.7]，没有显著差异。
 - 16k 不只和固定 2 轮比（+11.7 是弱基线），要和该预算下最好的固定深度比：
@@ -200,47 +201,38 @@
 - 已有代码支持 `rand` 模式，加深比例要设成和退出门相同（约 40% 的词元到 3 轮，少量到 4 轮）。
 - 约 **2 GPU 小时**。
 
-### M5 成本口径（2026-12-27 改为复用现有结果，详见 [11-cost-accounting.md](11-cost-accounting.md)）
+### M5 成本口径（详见 [11-cost-accounting.md](11-cost-accounting.md)；2026-12-28 起只看 batch 1 延迟）
 
-不重跑正确率评估，也不训练。所有对比同时报三种成本：
-- serial loops：S；
-- total loops including KV completion：W，只有 W 可以叫 total compute；
-- wall-clock latency (batch size 1)。
+不重跑正确率评估，也不训练。报两种成本：名义的串行轮数 S，和 batch 1 延迟 L（以"一个词元走一轮"为单位，
+L = S + 补算延迟 + 退出门读出延迟；固定深度 L = S）。**总计算量 W 不进论文。** 预算只在报告里替换，解码截断仍按 S。
 
 **已完成（CPU）：**
-- W 约为 S 的 1.55–1.64 倍。
-- **按 W，原模型 + 退出门不省计算：** 4096 下比固定 3 轮显著更差，−3.2 [−4.6, −1.9]；16k 下没有显著差异。
-- **按 batch 1 时间：** 打平点 κ 在 4096 下是 1.30，16k 下是 1.48；κ = 1.25 时 4096 下已没有显著差异。
-- batch 8 时每词元约 3.0 串行轮，时间优势基本消失。
+- L/S 预估 1.03–1.15（补算和下一个同深度词元合在一次前向里做，每次代价 c 未知；按随机顺序约 0.24 次/词元）。
+- **延迟打平点：** 原模型 + 退出门在 4096 下 1.30、16k 下 1.48；L/S = 1.25 时 4096 下已没有显著差异。
+- batch 8 时每词元约 3.0 串行轮，延迟优势基本消失，写进局限。
 
 **待做：**
-- 第二步测速，得到实测 κ，约 0.95 GPU 小时，等确认、等集群；
-- 第四步，最多 3 轮的门，开发集约 1 GPU 小时，等确认。
+- 第二步测速（用户 12-28 同意，已排队），拟合每次补算的代价 c，得到实测 L/S；
+- 第四步（最多 3 轮的门）已取消。
 
-**论文 4.4 节英文草稿**（κ 等第二步实测后填入）：
+**论文 4.4 节英文草稿**（L/S 等第二步实测后填入）：
 
 > **Cost accounting.** Our budget counts *serial loops*, $S=\sum_t d_t$, the number of loop passes run one after another
-> while decoding. It is not the total compute. When token $t$ continues to loop $k$, attention at that loop needs the
-> loop-$k$ keys and values of every earlier token, including tokens that stopped earlier. We compute these on demand,
-> in one batched pass together with the next token that reaches loop $k$, so every key and value is exact and accuracy
-> is unchanged. Each position $t$ is then computed to $\max_{s\ge t} d_s$ loops, and the *total loops including KV
-> completion* are $W=\sum_t \max_{s\ge t} d_s \ge S$. Only $W$ measures total compute.
+> while decoding. The real cost we care about is decoding latency at batch size 1. When token $t$ continues to loop $k$,
+> attention at that loop needs the loop-$k$ keys and values of every earlier token, including tokens that stopped
+> earlier. We compute these on demand, in the same forward pass as the next token that reaches loop $k$, so every key
+> and value is exact and accuracy is unchanged; the completion adds latency but runs in parallel over positions.
+> Measured in units of one token-loop, the latency is $L = S + $ (completion) $+$ (gate readout); for fixed depth $L=S$.
 >
-> With the exit gate, $W$ is 1.55–1.64 times $S$: although only about 0.5% of tokens reach the fourth loop, they occur
-> throughout the trace and force almost every earlier position to be completed to that depth. Counted in $W$, the
-> untrained exit gate does not save compute. At budget 4096 it is 3.2 points [1.9, 4.6] below the best fixed depth
-> (three loops) at equal $W$; at 16k the difference is not significant (−1.1 [−2.3, +0.2]).
->
-> In wall-clock latency at batch size 1, deferred completion costs a factor $\kappa$ = [measured] per serial loop
-> relative to fixed-depth decoding. The gate leads the best fixed depth at equal latency as long as $\kappa$ is below
-> 1.30 (budget 4096) or 1.48 (budget 16k); at the measured $\kappa$ the lead is [value, interval].
+> On [GPU], deferred completion and the gate readout together give $L/S$ = [measured] (completion [x], readout [y]).
+> The gate leads the best fixed depth at equal latency as long as $L/S$ is below 1.30 (budget 4096) or 1.48
+> (budget 16k); at the measured value the lead is [value, interval].
 >
 > These savings are specific to batch size 1. With synchronous batching, a decoding step lasts as long as the deepest
 > sequence in the batch needs. At batch size 8, the gate then averages about 3.0 serial loops per token, the same as
 > fixing three loops. Keeping the advantage needs depth-aware batching (e.g., Continuous Depth Batching), which we leave
-> to future work.
->
-> We therefore claim reduced batch-1 latency, not reduced total compute, unless a result holds in $W$ as well.
+> to future work. Per-token early exit with a learned gate is part of Ouro; our contribution is how to spend a
+> serial-loop budget and how to train for it.
 
 ### M6 截断冗余（支撑观察 2）
 
@@ -251,7 +243,8 @@
 
 | 编号 | 内容 | 设置 / 脚本 | 预计 GPU 小时 | 决策规则 |
 |---|---|---|---|---|
-| **E1** | 预算对齐的固定 2 轮 RL（3400 轮，已训完）的完整测试 | `ouro_rl4096_test_fixed2_b3400.sh`，q=0.2857；**仍在排队** | 3 | 和 softgate 配对：区间含 0，就说明 softgate 相对它没有显著差异。阈值另在开发集上扫一遍，补"都调"口径（+3） |
+| **E1** | 预算对齐的固定 2 轮 RL（3400 轮，已训完）的完整测试 | `ouro_rl4096_test_fixed2_b3400.sh`，q=0.2857；**仍在排队** | 3 | 和 softgate 配对：区间含 0，就说明 softgate 相对它没有显著差异 |
+| **E1b** | 测试集阈值曲线（12-28 加） | `ouro_rl4096_test_qcurve.sh`：三个模型 q ∈ {0.1, 0.4, 0.5}，softgate 另加 0.2 和固定 2 轮（q = 0 端点）；**已排队** | 约 33 | 阈值已在开发集上定好，这里只展示稳健性；不单列"都调"结果 |
 | **E2** | softgate 消融 | (a) softgate 模型用固定 2 轮评估；(b) 把 softgate 的退出门换回原模型的退出门再评估。4096 完整测试集 | 3 | 区分收益来自主干还是退出门 |
 | **E3** | 4096 模型在 2k、8k 预算下评估 | softgate、固定 2 轮 RL + 退出门、原模型 + 退出门，都用题目写预算的真实运行 | 约 18（8k 每组约 5） | 看 RL 的收益在哪个预算区间消失，决定 E10 |
 | **E4** | 分组分析 | 用一批独立采样分组，另一批打分，避免回归均值。竞赛题 16 次 8/8 分，其余 2 次 1/1 分。4096 和 16k 都做 | 0（CPU） | 报告第一组、第三组的配对差 |

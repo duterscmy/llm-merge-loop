@@ -3,7 +3,7 @@
 # 1) record depth sequences: 40 test questions at budget 4096 (also used to check the random-order estimate of W) and
 #    5 questions whose budget-16384 trace reaches the budget (~7.2k tokens); same noise keys as the full test runs;
 # 2) replay windows of 256 tokens after 1,200 (short) and 6,600 (long) tokens: gate, gate without the readout, fixed
-#    2/3/4, 3 repeats each. Estimated ~0.95 GPU hours in all (submit only after the user agreed).
+#    2/3/4, 3 repeats each. Estimated ~0.95 GPU hours in all (user agreed 2026-12-28).
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; O=$P/ouro/latency
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 a=$(env OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller sbatch --parsable -J ouro-lat-depths-short -t 01:00:00 \
