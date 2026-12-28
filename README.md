@@ -19,7 +19,8 @@
 | [08-main-rl-results.md](docs/ouro-budget/08-main-rl-results.md) | 正式实验，RL | 预算 4096 与 16384 的动态深度预算 RL 结果（2026-12-23 起，进行中） |
 | [09-status-for-paper.md](docs/ouro-budget/09-status-for-paper.md) | 现状总结 | 供评估能否写论文：方法、站得住和站不住的结果、缺口、可能的故事（2026-12-26） |
 | [10-paper-plan.md](docs/ouro-budget/10-paper-plan.md) | 论文计划 | introduction 草稿与证据/缺口、待核对数字的核对表、motivation 分析 M1–M6 与 main 实验 E1–E10 的方案和算力（2026-12-27） |
-| [11-cost-accounting.md](docs/ouro-budget/11-cost-accounting.md) | 成本口径 | 串行轮数 S、含 KV 补算的总轮数 W、batch 1 延迟；已有正确率放到真实成本上；测速方案（2026-12-27） |
+| [11-cost-accounting.md](docs/ouro-budget/11-cost-accounting.md) | 成本口径 | 串行轮数 S 和 batch 1 延迟 L（12-28 起不报总计算量）；已有正确率放到真实成本上；测速方案（2026-12-27） |
+| [12-migration-arrhenius.md](docs/ouro-budget/12-migration-arrhenius.md) | 迁移 | Zenith 宕机，4096 作业迁到 Arrhenius：作业清单、环境、模型、结果带回（2026-12-28） |
 
 ## 2. Ouro 测试时自适应（另一个 proposal，2026-12 上旬，已结束）
 
