@@ -21,6 +21,7 @@
 | [10-paper-plan.md](docs/ouro-budget/10-paper-plan.md) | 论文计划 | introduction 草稿与证据/缺口、待核对数字的核对表、motivation 分析 M1–M6 与 main 实验 E1–E10 的方案和算力（2026-12-27） |
 | [11-cost-accounting.md](docs/ouro-budget/11-cost-accounting.md) | 成本口径 | 串行轮数 S 和 batch 1 延迟 L（12-28 起不报总计算量）；已有正确率放到真实成本上；测速方案（2026-12-27） |
 | [12-migration-arrhenius.md](docs/ouro-budget/12-migration-arrhenius.md) | 迁移 | Zenith 宕机，4096 作业迁到 Arrhenius：作业清单、环境、模型、结果带回（2026-12-28） |
+| [13-findings-evidence.md](docs/ouro-budget/13-findings-evidence.md) | 写论文 | 三个 findings 的证据汇总（数字、区间、来源、状态、待补实验）；M1 等结果出来后在这里更新（2026-12-29 起） |
 
 ## 2. Ouro 测试时自适应（另一个 proposal，2026-12 上旬，已结束）
 
