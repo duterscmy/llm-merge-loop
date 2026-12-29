@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH -A airr-p130-zenith-gpu
-#SBATCH -p airr-mi355x
+#SBATCH -A airr-p129-zenith-gpu
+#SBATCH -p mi355x
 #SBATCH -N 1
 #SBATCH --gres=gpu:1
 #SBATCH -c 16

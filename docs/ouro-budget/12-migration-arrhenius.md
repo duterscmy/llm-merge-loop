@@ -1,5 +1,8 @@
 # Ouro 预算实验 · 迁移到 EuroHPC Arrhenius（2026-12-28）
 
+> **2026-12-29：用户决定不迁移。** Zenith 的 mi355x 分区（p129 账户）部分恢复，下面的作业已全部在 Zenith 重新提交，优先用 p129，p130 也可以用。
+> 本文件只保留备查；`scripts/arrhenius/` 未使用，三个私有 HF 仓库仍在。
+
 Zenith 的两个 MI355X 分区自 2026-12-24 约 22:00 起宕机，短期内不会修复。4096 相关的作业全部迁到 Arrhenius；
 16k 的评估依赖 RDS 上的 16k checkpoint，留在 Zenith。
 
