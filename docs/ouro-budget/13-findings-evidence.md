@@ -61,7 +61,7 @@ stop early. For the same total number of loops, this is also more accurate than 
 事后截断和真实运行的对照：固定 2 轮 35.1 对 36.0（4096）、47.3 对 46.7（16k），固定 3 轮 35.1 对 34.3（4096），差别都在 1 分以内。
 
 **延迟口径：** 门控有 KV 补算，按 batch 1 延迟算时，上面的领先在延迟/串行轮数之比 L/S 低于 1.30（4096）、1.48（16k）时保持；
-L/S 预估 1.03–1.15，测速在排队（[11-cost-accounting.md](11-cost-accounting.md)）。
+实测 L/S ≈ 1.01（MI355X、batch 1、bf16；短推理 1.011，长推理 1.014，其中补算 0.6–0.9%、门控读出 0.4–0.5%），远低于打平点（[11-cost-accounting.md](11-cost-accounting.md)，`results/ouro-paper/latency-timing-{short,long}.json`）。
 
 ### 1.3 同等长度下，退出门不输固定 4 轮（初步，M2 待做）
 
@@ -83,7 +83,7 @@ L/S 预估 1.03–1.15，测速在排队（[11-cost-accounting.md](11-cost-accou
 - [ ] **M1**：真实截断下固定 2/3/4 轮（答案统一 4 轮）+ 退出门的预算–正确率曲线，替换 1.2(b)
 - [ ] **M2**：同等词元数截断下的比较，替换 1.3
 - [ ] **M4**：随机加深对照，替换 1.4
-- [ ] 测速：实测 L/S，填入 1.2 的延迟说明
+- [x] 测速：实测 L/S ≈ 1.01，已填入 1.2（12-30）
 
 ---
 
@@ -210,4 +210,5 @@ for every budget.*
 
 | 日期 | 内容 |
 |---|---|
+| 2026-12-30 | 测速完成：L/S ≈ 1.01，填入 1.2 |
 | 2026-12-29 | 建立文档：汇总 checks.json、cost.json 和新做的分基准、分难度分析（`ouro_task_depth.py`）。M1、M2、M4、M6 未完成 |

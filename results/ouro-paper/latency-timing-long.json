@@ -1,0 +1,234 @@
+{
+ "meta": {
+  "device": "AMD Radeon Graphics",
+  "dtype": "bfloat16",
+  "torch": "2.9.1.dev20251204+rocm7.0.2.git351ff442",
+  "start": 6600,
+  "window": 256,
+  "repeats": 3
+ },
+ "summary": {
+  "kappa vs fixed3": {
+   "median": 1.0134656421109713,
+   "min": 1.008727460078649,
+   "max": 1.0182038241432936
+  },
+  "kappa vs fixed2": {
+   "median": 1.013957417379208,
+   "min": 1.0102920922096092,
+   "max": 1.017622742548807
+  },
+  "kappa vs fixed4": {
+   "median": 1.0142568352372567,
+   "min": 1.0092119572858231,
+   "max": 1.0193017131886903
+  },
+  "gate readout share": {
+   "median": 0.004070297365613096,
+   "min": 0.0037883877335358473,
+   "max": 0.004352206997690344
+  },
+  "L/S (completion only)": {
+   "median": 1.009496342662427,
+   "min": 1.00586635386355,
+   "max": 1.0131263314613042
+  },
+  "L/S (completion + readout)": {
+   "median": 1.013627715861835,
+   "min": 1.0096855568335352,
+   "max": 1.0175698748901347
+  },
+  "c: loops per completion batch": {
+   "median": 0.224479722127778,
+   "min": 0.09783007766566945,
+   "max": 0.3511293665898866
+  },
+  "completion batches per token": {
+   "median": 0.10546875,
+   "min": 0.078125,
+   "max": 0.1328125
+  },
+  "ms per loop (fit)": {
+   "median": 11.852409923449159,
+   "min": 11.824672110378742,
+   "max": 11.880147736519575
+  },
+  "ms per token outside loops (fit)": {
+   "median": 0.021800942098100982,
+   "min": -0.04082219675183296,
+   "max": 0.08442408094803493
+  },
+  "gate ms per serial loop (median)": 12.024804916995517,
+  "gate ms per token (median)": 25.878512300550938,
+  "gate-nohead ms per serial loop (median)": 11.975846847208853,
+  "gate-nohead ms per token (median)": 25.773361790925264,
+  "fixed2 ms per serial loop (median)": 11.859263759106398,
+  "fixed2 ms per token (median)": 23.718527518212795,
+  "fixed3 ms per serial loop (median)": 11.865072418004274,
+  "fixed3 ms per token (median)": 35.59521725401282,
+  "fixed4 ms per serial loop (median)": 11.855836841277778,
+  "fixed4 ms per token (median)": 47.42334736511111
+ },
+ "traces": [
+  {
+   "key": "aime-2024-2/0",
+   "trace length": 7244,
+   "window depths": [
+    235,
+    19,
+    2
+   ],
+   "W by formula": 854,
+   "gate": {
+    "seconds": 6.458962678909302,
+    "ms per token": 25.23032296448946,
+    "S": 535,
+    "completed token-loops": 319,
+    "completion batches": 20,
+    "ms per serial loop": 12.072827437213649,
+    "spread": [
+     6.4402265548706055,
+     6.464770793914795
+    ]
+   },
+   "gate-nohead": {
+    "seconds": 6.430851936340332,
+    "ms per token": 25.120515376329422,
+    "S": 535,
+    "completed token-loops": 319,
+    "completion batches": 20,
+    "ms per serial loop": 12.020283993159499,
+    "spread": [
+     6.398632764816284,
+     6.436676502227783
+    ]
+   },
+   "fixed2": {
+    "seconds": 6.074242830276489,
+    "ms per token": 23.727511055767536,
+    "S": 512,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.863755527883768,
+    "spread": [
+     6.0649778842926025,
+     6.076066255569458
+    ]
+   },
+   "fixed3": {
+    "seconds": 9.106164455413818,
+    "ms per token": 35.57095490396023,
+    "S": 768,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.856984967986742,
+    "spread": [
+     9.101933002471924,
+     9.114671468734741
+    ]
+   },
+   "fixed4": {
+    "seconds": 12.128474950790405,
+    "ms per token": 47.37685527652502,
+    "S": 1024,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.844213819131255,
+    "spread": [
+     12.12591552734375,
+     12.13792085647583
+    ]
+   },
+   "kappa vs fixed3": 1.0182038241432936,
+   "kappa vs fixed2": 1.017622742548807,
+   "kappa vs fixed4": 1.0193017131886903,
+   "gate readout share": 0.004352206997690344,
+   "ms per loop (fit)": 11.824672110378742,
+   "ms per token outside loops (fit)": 0.08442408094803493,
+   "L/S (completion only)": 1.0131263314613042,
+   "L/S (completion + readout)": 1.0175698748901347,
+   "c: loops per completion batch": 0.3511293665898866,
+   "completion batches per token": 0.078125
+  },
+  {
+   "key": "amc-2023-13/0",
+   "trace length": 7342,
+   "window depths": [
+    202,
+    53,
+    1
+   ],
+   "W by formula": 823,
+   "gate": {
+    "seconds": 6.790835618972778,
+    "ms per token": 26.526701636612415,
+    "S": 567,
+    "completed token-loops": 256,
+    "completion batches": 34,
+    "ms per serial loop": 11.976782396777386,
+    "spread": [
+     6.784174203872681,
+     6.806856632232666
+    ]
+   },
+   "gate-nohead": {
+    "seconds": 6.765109300613403,
+    "ms per token": 26.426208205521107,
+    "S": 567,
+    "completed token-loops": 256,
+    "completion batches": 34,
+    "ms per serial loop": 11.931409701258207,
+    "spread": [
+     6.747958660125732,
+     6.772423505783081
+    ]
+   },
+   "fixed2": {
+    "seconds": 6.069643259048462,
+    "ms per token": 23.709543980658054,
+    "S": 512,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.854771990329027,
+    "spread": [
+     6.069359064102173,
+     6.077972888946533
+    ]
+   },
+   "fixed3": {
+    "seconds": 9.118586778640747,
+    "ms per token": 35.61947960406542,
+    "S": 768,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.873159868021807,
+    "spread": [
+     9.11418604850769,
+     9.130017280578613
+    ]
+   },
+   "fixed4": {
+    "seconds": 12.152278900146484,
+    "ms per token": 47.469839453697205,
+    "S": 1024,
+    "completed token-loops": 0,
+    "completion batches": 0,
+    "ms per serial loop": 11.867459863424301,
+    "spread": [
+     12.148107051849365,
+     12.165668964385986
+    ]
+   },
+   "kappa vs fixed3": 1.008727460078649,
+   "kappa vs fixed2": 1.0102920922096092,
+   "kappa vs fixed4": 1.0092119572858231,
+   "gate readout share": 0.0037883877335358473,
+   "ms per loop (fit)": 11.880147736519575,
+   "ms per token outside loops (fit)": -0.04082219675183296,
+   "L/S (completion only)": 1.00586635386355,
+   "L/S (completion + readout)": 1.0096855568335352,
+   "c: loops per completion batch": 0.09783007766566945,
+   "completion batches per token": 0.1328125
+  }
+ ]
+}
