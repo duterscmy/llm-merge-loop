@@ -9,11 +9,12 @@
 #   ouro_unbounded_f1.sh [gate|rand ...]
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; O=$P/ouro/unbounded
 cd /home/rc-cao1/caomingyu/llm-merge-loop
+# (MATH-500 dropped by the user 2026-12-30: F1 uses AIME24+25 only; the broad specs are kept for reference.)
 # MATH-500 in 5 parts of 100 questions: static batches of 17 rows (230 GB of KV at 16k) run until their longest trace
 # ends, and about 3% of MATH-500 traces reach 16k, so one job for all 1,000 traces needs about 22 h (> 12 h limit).
 #   ouro_unbounded_f1.sh [gate|rand ...]   SPECS="broad 0 100 2|..." overrides the parts
 groups=${*:-gate rand}  # rand = F1-c (cancelled and restored by the user 2026-12-30)
-SPECS=${SPECS:-"competition 0 30 4|competition 30 60 4|broad 0 100 2|broad 100 200 2|broad 200 300 2|broad 300 400 2|broad 400 500 2"}
+SPECS=${SPECS:-"competition 0 30 4|competition 30 60 4"}
 IFS='|' read -ra specs <<< "$SPECS"
 for g in $groups; do for spec in "${specs[@]}"; do
   set -- $spec

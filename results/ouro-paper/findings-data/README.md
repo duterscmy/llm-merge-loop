@@ -29,10 +29,13 @@ are in `docs/ouro-budget/13-findings-evidence.md`.
 | File | Content |
 |---|---|
 | `f1a_gate_depth_distribution.csv` | Share of reasoning tokens at 2 / 3 / 4 loops under the exit gate, per benchmark and the 5-benchmark mean. Real runs at budgets 4096 and 16384. About 60% of tokens stop at 2 loops; the mean is about 2.4 loops per token. |
-| `f1b_no_budget_16k_tokens.csv` | No budget, reasoning cut at 16,384 tokens, on AIME24+25 and MATH-500. Fixed 2 / 3 / 4 loops come from the motivation traces. **Rows for the exit gate (F1-b) and for random deepening at the same mean depth (F1-c) are pending**; those jobs are queued. |
+| `f1b_no_budget_16k_tokens.csv` | No budget, reasoning cut at 16,384 tokens, **AIME24 + AIME25 only** (60 questions; MATH-500 was dropped by the user). Accuracy, loops per token, share of tokens at 3+ loops, reasoning tokens, serial loops, per year and the mean of the two. Fixed 2 / 3 / 4 loops come from the motivation traces at the 16,384 cut (16 samples per question); the exit gate (F1-b) and random deepening to the same mean depth (F1-c, 3 loops with probability 0.38) are their own runs (4 samples per question; records in `results/ouro-paper/f1-unbounded/`). |
+| `f1b_paired_diffs.csv` | Paired differences over questions (bootstrap 95% intervals, resampled within each year, 10,000 draws). |
 
-Planned claim: with about 2.4 loops per token, the exit gate is not less accurate than fixed 4 loops, and random
-deepening to the same mean depth is worse (to be confirmed by F1-b and F1-c).
+Result: the exit gate uses 2.37 loops per token and 39% fewer serial loops than fixed 4 (26.5k vs 43.6k), and its accuracy is
+not significantly different from fixed 4: 44.6 vs 46.0, −1.5 [−6.0, +3.1]. It beats fixed 2 by +19.7 [+13.8, +25.9].
+Random deepening at the same mean depth is much worse than the gate: −11.7 [−18.8, −5.4]. So which tokens get the extra loop matters.
+Caveat: 60 hard questions only, so the interval against fixed 4 is wide; write "no significant difference", not "as good as".
 
 ## Finding 2: many problems are solved long before the model stops writing
 

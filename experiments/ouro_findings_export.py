@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Export the data behind the three Introduction findings as small CSV files for plotting and writing
 (results/ouro-paper/findings-data/, described in its README.md). CPU only, no cluster files needed: reads
-results/ouro-paper/{motivation-rows,checks,task-depth}.json. Run from the repo root."""
+results/ouro-paper/{motivation-rows,checks,task-depth}.json and results/ouro-paper/f1-unbounded/*.jsonl
+(F1-b/F1-c eval records copied from $P/ouro/unbounded). Run from the repo root."""
 
 import csv
 import json
@@ -79,25 +80,65 @@ def main():
           ["budget_serial_loops", "benchmark", "pct_tokens_2_loops", "pct_tokens_3_loops", "pct_tokens_4_loops",
            "mean_loops_per_token", "mean_reasoning_tokens"], out)
 
-    # F1-b / F1-c reference: fixed depth with no budget, reasoning cut at 16,384 tokens (same cap as F1-b/F1-c)
-    groups = {"AIME24+25": ("aime-2024", "aime-2025"), "MATH-500": ("math-500",)}
+    # F1-b / F1-c: no budget, reasoning cut at 16,384 tokens, AIME24+25 only (user 2026-12-30: MATH-500 dropped).
+    # Fixed depth from the motivation traces at the 16,384 cut (16 samples per question); exit gate and random
+    # deepening from their own runs (4 samples per question). Paired over questions.
     ci = CUTS.index(16384)
+    aime = ("aime-2024", "aime-2025")
+    acc, info = {}, {}
+    for m in ("ouro14-d2", "ouro14-d3", "ouro14-d4"):
+        mine = [r for r in rows[m] if bench(r["key"]) in aime]
+        q = defaultdict(list)
+        for r in mine:
+            q[r["key"].split("/")[0]].append(r["right"][ci])
+        d = int(m[-1])
+        acc[MODELS[m]] = {k: sum(v) / len(v) for k, v in q.items()}
+        lens = {b: [min(r["length"], 16384) for r in mine if bench(r["key"]) == b] for b in aime}
+        info[MODELS[m]] = {b: (len(lens[b]), d, 100.0 * (d >= 3), sum(lens[b]) / len(lens[b]), None) for b in aime}
+    runs = {"Ouro + exit gate (F1-b)": "gate", "Ouro random deepening, same mean depth (F1-c)": "rand"}
+    for label, g in runs.items():
+        mine = [json.loads(line) for line in (SRC / "f1-unbounded" / f"{g}-aime.jsonl").open()]
+        q = defaultdict(list)
+        for r in mine:
+            q[r["key"].split("/")[0]].append(r["correct"])
+        acc[label] = {k: sum(v) / len(v) for k, v in q.items()}
+        info[label] = {}
+        for b in aime:
+            rb = [r for r in mine if bench(r["key"]) == b]
+            tok = sum(r["tokens"] for r in rb)
+            info[label][b] = (len(rb), sum(r["loops"] for r in rb) / tok,
+                              100 * sum(sum(r["depth counts"][1:]) for r in rb) / tok, tok / len(rb),
+                              100 * sum(r["natural"] for r in rb) / len(rb))
+    by = {b: sorted(k for k in acc["Ouro + exit gate (F1-b)"] if k.startswith(b)) for b in aime}
     out = []
-    for name, members in groups.items():
-        for m in ("ouro14-d2", "ouro14-d3", "ouro14-d4"):
-            mine = [r for r in rows[m] if bench(r["key"]) in members]
-            q = defaultdict(list)
-            for r in mine:
-                q[r["key"].split("/")[0]].append(r["right"][ci])
-            length = sum(min(r["length"], 16384) for r in mine) / len(mine)
-            d = int(m[-1])
-            out.append([name, MODELS[m], len(q), len(mine), r1(100 * sum(sum(v) / len(v) for v in q.values()) / len(q)),
-                        d, round(length), round(length * d)])
-        for g in ("Ouro + exit gate (F1-b)", "Ouro random deepening, same mean depth (F1-c)"):
-            out.append([name, g, "", "", "pending", "", "", ""])
+    for label in acc:
+        per = {}
+        for b in aime:
+            n, lpt, deep, length, fin = info[label][b]
+            a = 100 * sum(acc[label][k] for k in by[b]) / len(by[b])
+            per[b] = (a, lpt, deep, length)
+            out.append([NAMES[b], label, len(by[b]), n, r1(a), round(lpt, 3), r1(deep), round(length), round(length * lpt),
+                        r1(fin) if fin is not None else ""])
+        mean = [sum(per[b][i] for b in aime) / 2 for i in range(4)]
+        out.append(["AIME24+25 mean", label, 60, sum(info[label][b][0] for b in aime), r1(mean[0]), round(mean[1], 3),
+                    r1(mean[2]), round(mean[3]), round(mean[3] * mean[1]), ""])
     write("f1b_no_budget_16k_tokens.csv",
-          ["benchmark", "method", "questions", "traces", "accuracy", "loops_per_token", "mean_reasoning_tokens",
-           "mean_serial_loops"], out)
+          ["benchmark", "method", "questions", "traces", "accuracy", "loops_per_token", "pct_tokens_3plus_loops",
+           "mean_reasoning_tokens", "mean_serial_loops", "pct_finished_thinking"], out)
+    rng = random.Random(0)
+    draws = [{b: [rng.randrange(len(by[b])) for _ in by[b]] for b in aime} for _ in range(10000)]
+    out = []
+    for x, y in (("Ouro + exit gate (F1-b)", "Ouro fixed 4"), ("Ouro + exit gate (F1-b)", "Ouro fixed 3"),
+                 ("Ouro + exit gate (F1-b)", "Ouro fixed 2"),
+                 ("Ouro random deepening, same mean depth (F1-c)", "Ouro + exit gate (F1-b)"),
+                 ("Ouro random deepening, same mean depth (F1-c)", "Ouro fixed 4"),
+                 ("Ouro random deepening, same mean depth (F1-c)", "Ouro fixed 2")):
+        diff = {b: [acc[x][k] - acc[y][k] for k in by[b]] for b in aime}
+        pt = 100 * sum(sum(diff[b]) / len(diff[b]) for b in aime) / 2
+        sims = sorted(100 * sum(sum(diff[b][i] for i in d[b]) / len(d[b]) for b in aime) / 2 for d in draws)
+        lo, hi = sims[250], sims[9749]
+        out.append([x, y, r1(pt), r1(lo), r1(hi), "no significant difference" if lo <= 0 <= hi else "significant"])
+    write("f1b_paired_diffs.csv", ["method", "minus", "diff_aime24_25_mean", "ci_lo", "ci_hi", "verdict"], out)
 
     # ---------- Finding 2 ----------
     acc_rows, early_rows, len_rows = [], [], []

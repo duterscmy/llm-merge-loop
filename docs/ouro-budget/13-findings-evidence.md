@@ -5,7 +5,7 @@
 > **F1-b、F1-c 出结果后更新到这里**（见每节末尾"待更新"，以及文末的更新记录）。实验编号和状态见 [00_status_and_plan.md](00_status_and_plan.md) 第 5 节。
 >
 > **结构（用户 2026-12-30 定）：** Finding 1、2 不涉及预算；预算只在 Finding 3 引入（引言开头仍一句话交代目标是有限预算推理）。
-> 因此 Finding 1 改为不限预算（截到 16,384 词元）的比较：退出门 / 随机加深 / 固定 2、4 轮（F1-b、F1-c，已提交）；
+> 因此 Finding 1 改为不限预算（截到 16,384 词元）的比较：退出门 / 随机加深 / 固定 2、4 轮（F1-b、F1-c，已完成，只用 AIME24+25）；
 > 1.2、1.3 的带预算比较移到 Finding 3 或附录。Finding 3 以 MATH-500 分难度（3.3）为主证据，跨基准（3.2）为补充。
 >
 > 通用约定：
@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | **A. motivation 推理**（不设预算） | Ouro-1.4B-Thinking（官方权重，未训练）固定 2 / 3 / 4 轮；Qwen3-1.7B（官方权重，thinking 模式，非循环参照） | 5 个测试集全集：AIME24 30 题、AIME25 30 题、AMC23 40 题（每题 16 次），MATH-500 500 题、OlympiadBench 581 题（每题 2 次），每个模型 3,762 条 | vLLM（`experiments/ouro_vllm.py sample`），题目不写预算，温度 0.7，最长 32,768 词元；在 512…32k 截断后接 `</think>`，用同一深度贪心作答（≤64 词元） | F1-b/F1-c 的固定深度对照、F2-a、F3-a/b/c |
 | **B. 真实预算运行**（原模型 + 退出门） | Ouro-1.4B-Thinking，退出门 q = 0.2857（2–4 轮） | 5 个测试集全集，采样次数同上 | 自写解码（`experiments/ouro_depth_controller.py eval`），预算 4096 和 16384 串行轮数，题目写预算，温度 0.7，作答 4 轮 | F1-a、F3-d |
-| **C. 不设预算的退出门 / 随机加深**（排队中） | Ouro-1.4B-Thinking；F1-b 用退出门 q = 0.2857，F1-c 每个词元以 0.38 的概率走 3 轮、否则 2 轮 | 只用 AIME24 + AIME25（60 题 × 4 次）和 MATH-500（500 题 × 2 次） | 自写解码，题目不写预算（`--plain-prompt`），推理截到 16,384 词元后作答，作答 4 轮，温度 0.7（`scripts/slurm/ouro_unbounded_f1.sh`） | F1-b、F1-c |
+| **C. 不设预算的退出门 / 随机加深**（已完成） | Ouro-1.4B-Thinking；F1-b 用退出门 q = 0.2857，F1-c 每个词元以 0.38 的概率走 3 轮、否则 2 轮 | 只用 AIME24 + AIME25（60 题 × 4 次；MATH-500 用户 12-30 决定不跑）；记录在 `results/ouro-paper/f1-unbounded/` | 自写解码，题目不写预算（`--plain-prompt`），推理截到 16,384 词元后作答，作答 4 轮，温度 0.7（`scripts/slurm/ouro_unbounded_f1.sh`） | F1-b、F1-c |
 
 - 题目文件：`results/ouro-controller/data/competition.json`（AIME24 0–29、AIME25 30–59、AMC23 60–99）、`broad.json`（MATH-500 0–499、OlympiadBench 500–1080）。
 - MATH-500 难度标签：HuggingFaceH4/MATH-500，逐题核对 500/500 一致，存于 `results/ouro-paper/math500-levels.json`。
@@ -38,8 +38,8 @@
 | 编号 | 内容 | 模型 | 数据 | CSV |
 |---|---|---|---|---|
 | F1-a | 退出门下每个词元的深度分布 | 1.4B + 退出门 | B：5 个测试集，预算 4096 / 16384 | [`f1a_gate_depth_distribution.csv`](../../results/ouro-paper/findings-data/f1a_gate_depth_distribution.csv) |
-| F1-b | 不设预算，退出门对固定 2 / 4 轮（截到 16,384 词元） | 1.4B + 退出门；对照为 1.4B 固定 2 / 3 / 4 轮 | C（退出门）+ A（固定深度在 16,384 处的截断），AIME24+25 和 MATH-500，按题配对 | [`f1b_no_budget_16k_tokens.csv`](../../results/ouro-paper/findings-data/f1b_no_budget_16k_tokens.csv)（退出门一行待补） |
-| F1-c | 同平均深度的随机加深 | 1.4B 随机加深（平均 2.38 轮） | C，同上 | 同上（随机加深一行待补） |
+| F1-b | 不设预算，退出门对固定 2 / 3 / 4 轮（截到 16,384 词元） | 1.4B + 退出门；对照为 1.4B 固定 2 / 3 / 4 轮 | C（退出门）+ A（固定深度在 16,384 处的截断），只用 AIME24+25，按题配对 | [`f1b_no_budget_16k_tokens.csv`](../../results/ouro-paper/findings-data/f1b_no_budget_16k_tokens.csv)、[`f1b_paired_diffs.csv`](../../results/ouro-paper/findings-data/f1b_paired_diffs.csv) |
+| F1-c | 同平均深度的随机加深 | 1.4B 随机加深（平均 2.38 轮） | C，同上 | 同上 |
 | F2-a | 截断后立即作答的正确率；截到 2k 已答对的比例；不设预算的长度 | 1.4B 固定 2 / 3 / 4 轮；Qwen3-1.7B | A：5 个测试集 | [`f2_accuracy_per_token_cut.csv`](../../results/ouro-paper/findings-data/f2_accuracy_per_token_cut.csv)、[`f2_already_right_share.csv`](../../results/ouro-paper/findings-data/f2_already_right_share.csv)、[`f2_unbounded_length.csv`](../../results/ouro-paper/findings-data/f2_unbounded_length.csv) |
 | F3-a | 同等串行轮数下固定 2 / 3 / 4 轮的预算曲线 | 1.4B 固定 2 / 3 / 4 轮 | A：5 个测试集，预算 B 下 d 轮截在 B/d 词元 | [`f3a_fixed_depth_vs_budget_5bench.csv`](../../results/ouro-paper/findings-data/f3a_fixed_depth_vs_budget_5bench.csv)；对照真实运行：[`f3_posthoc_vs_real_budget.csv`](../../results/ouro-paper/findings-data/f3_posthoc_vs_real_budget.csv) |
 | F3-b | 分基准的最优深度和长度 | 1.4B 固定 2 / 3 / 4 轮 | A：5 个测试集分开算 | [`f3b_per_benchmark_accuracy.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_accuracy.csv)、[`f3b_per_benchmark_depth_gain.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_depth_gain.csv)、[`f3b_per_benchmark_length.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_length.csv) |
@@ -50,7 +50,7 @@
 
 | Finding | 核心论断 | 现有证据 | 状态 | 待补 |
 |---|---|---|---|---|
-| 1 深度 | 大多数词元不需要全部轮数；同等总轮数下，退出门比固定深度更准 | 真实运行的深度分布；同等串行轮数下的比较；同等长度下的比较 | 深度分布：最终；准确率比较：**初步**（带预算或插值，将由不限预算的比较取代） | **F1-b**、**F1-c** |
+| 1 深度 | 大多数词元不需要全部轮数；退出门平均 2.4 轮，和固定 4 轮没有显著差异；随机加深明显更差 | 真实运行的深度分布；不设预算的退出门 / 随机加深 / 固定深度（AIME24+25） | **最终**（F1-b、F1-c 12-30 完成） | — |
 | 2 长度 | 很多题远在模型停笔前就已解出 | 截断后立即作答的正确率 | **最终** | — |
 | 3 取舍 | 多一轮就少写一些；最优分配随预算变，没有单一最优深度；随难度变 | 同等串行轮数下 2/3/4 轮对比；分基准、分难度；门控对难度不敏感 | 可以定稿：MATH-500 分难度为主证据（事后截断，与真实运行差 <1 分） | — |
 
@@ -65,6 +65,33 @@ stop early. For the same total number of loops, this is also more accurate than 
 - 门控规则规定最少 2 轮，所以写 "most tokens stop after two loops" 比 "stop early" 准确；
 - 退出门是 Ouro 自带的，这里是**发现**，不是我们的贡献；
 - "same total number of loops" 指串行轮数 S。
+
+### 1.0 不设预算：退出门、随机加深、固定深度（F1-b、F1-c，最终；正文用这一节）
+
+设置：原模型，题目不写预算，推理截到 16,384 词元后用 4 轮作答，温度 0.7。**只用 AIME24 + AIME25**（60 题；用户 12-30 决定不跑 MATH-500）。
+退出门 q 0.2857；随机加深每个词元以 0.38 的概率走 3 轮（平均深度和退出门相同）；退出门和随机加深每题 4 次，固定深度取 motivation 推理在 16,384 处的截断（每题 16 次）。
+按题配对 bootstrap，每个年份内重抽题目，取两年平均。数据：[`f1b_no_budget_16k_tokens.csv`](../../results/ouro-paper/findings-data/f1b_no_budget_16k_tokens.csv)、[`f1b_paired_diffs.csv`](../../results/ouro-paper/findings-data/f1b_paired_diffs.csv)。
+
+| | AIME24 | AIME25 | 平均 | 每词元轮数 | 加深词元比例 | 平均长度 | 串行轮数 |
+|---|---|---|---|---|---|---|---|
+| 固定 2 轮 | 26.9 | 22.9 | 24.9 | 2 | 0% | 12,724 | 25,447 |
+| 固定 3 轮 | 46.2 | 36.0 | 41.1 | 3 | 100% | 11,258 | 33,774 |
+| 固定 4 轮 | 53.3 | 38.8 | 46.0 | 4 | 100% | 10,907 | 43,628 |
+| **退出门（F1-b）** | 51.7 | 37.5 | **44.6** | 2.37 | 36.8% | 11,142 | 26,453 |
+| 随机加深（F1-c） | 39.2 | 26.7 | 32.9 | 2.38 | 38.1% | 12,211 | 29,074 |
+
+| 对比 | 差 | |
+|---|---|---|
+| 退出门 − 固定 4 轮 | −1.5 [−6.0, +3.1] | 没有显著差异 |
+| 退出门 − 固定 3 轮 | +3.4 [−0.8, +8.0] | 没有显著差异 |
+| 退出门 − 固定 2 轮 | +19.7 [+13.8, +25.9] | 显著 |
+| 随机加深 − 退出门 | −11.7 [−18.8, −5.4] | 显著 |
+| 随机加深 − 固定 4 轮 | −13.1 [−18.2, −8.3] | 显著 |
+| 随机加深 − 固定 2 轮 | +8.0 [+2.7, +13.9] | 显著 |
+
+- 退出门每个词元平均 2.37 轮，串行轮数比固定 4 轮少 39%，正确率和固定 4 轮没有显著差异；
+- 同样的平均深度随机分配，比退出门低 11.7 分：**挑哪些词元加深才是关键**。
+- 写法提醒：只有 60 道难题，区间宽，只能写"没有显著差异"，不能写"一样好"。AIME 是最难的一档；深度分布（1.1）覆盖全部 5 个测试集。
 
 ### 1.1 门控下每个词元的深度（真实运行，最终）
 
@@ -96,7 +123,7 @@ stop early. For the same total number of loops, this is also more accurate than 
 **延迟口径：** 门控有 KV 补算，按 batch 1 延迟算时，上面的领先在延迟/串行轮数之比 L/S 低于 1.30（4096）、1.48（16k）时保持；
 实测 L/S ≈ 1.01（MI355X、batch 1、bf16；短推理 1.011，长推理 1.014，其中补算 0.6–0.9%、门控读出 0.4–0.5%），远低于打平点（[11-cost-accounting.md](11-cost-accounting.md)，`results/ouro-paper/latency-timing-{short,long}.json`）。
 
-### 1.3 同等长度下，退出门不输固定 4 轮（插值，初步；由 F1-b 取代）
+### 1.3 同等长度下，退出门不输固定 4 轮（插值；已由 1.0 取代，仅备查）
 
 | 预算 | 退出门平均长度 | 退出门正确率 | 同长度下固定 2 / 3 / 4 轮（插值） |
 |---|---|---|---|
@@ -106,7 +133,7 @@ stop early. For the same total number of loops, this is also more accurate than 
 即每个词元平均只用约 2.4 轮，正确率仍比同长度的固定 4 轮高 2.0、4.0 分。按平均长度插值，两边的长度分布不同，正文改用 F1-b。
 来源：`checks.json` 的 "gate vs fixed depth at equal mean length"。
 
-### 1.4 挑对词元才有用（由 F1-c 取代）
+### 1.4 挑对词元才有用（早期试验；已由 1.0 的 F1-c 取代，仅备查）
 
 - 现有只有早期试验（[03-pilot-no-training.md](03-pilot-no-training.md)）：373 道难题上，随机加深 52.4，熵规则 60.7。不是退出门，也不是完整测试集。
   早期试验和 F1-c 的区别：那次对照的是熵规则（不是退出门），只用 373 道筛过的难题，预算 4096，随机加深到 4 轮（18% 的词元）；F1-c 对照退出门，用完整 5 个测试集，不设预算（截到 16,384 词元），随机加深到 3 轮，平均深度和退出门相同（2.38 轮）。
@@ -114,8 +141,7 @@ stop early. For the same total number of loops, this is also more accurate than 
 
 ### 待更新（Finding 1）
 
-- [ ] **F1-b（替代 1.2、1.3）**：原模型 + 退出门（q 0.2857）不限预算，题目不写预算，推理截到 16,384 词元，4 轮作答；只用 AIME24+25（60 题 × 4 次）和 MATH-500（500 题 × 2 次）。和 motivation 的固定 2 / 4 轮在 16,384 处的结果按题配对比较（AIME24+25：固定 4 轮 46.0、固定 2 轮 24.9；MATH-500：83.8、75.2。5 个测试集平均时固定 4 轮截到 16k 为 65.3、截到 32k 为 66.1，只差 0.8）。报正确率、每词元平均轮数、总轮数。`scripts/slurm/ouro_unbounded_f1.sh`，作业 43023029–43023031，输出 `$P/ouro/unbounded/gate/`
-- [ ] **F1-c（替代 1.4）**：同样设置下随机加深，每个词元以 0.38 的概率走 3 轮（平均 2.38 轮，和退出门在 4096 / 16k 测试上的 2.38–2.40 相同）。作业 43023032–43023034，输出 `$P/ouro/unbounded/rand/`
+- [x] **F1-b、F1-c**：12-30 完成，只用 AIME24+25（MATH-500 用户决定不跑），结果见 1.0
 - [x] 测速：实测 L/S ≈ 1.01，已填入 1.2（12-30）
 
 ---
@@ -245,6 +271,7 @@ for every budget.*
 
 | 日期 | 内容 |
 |---|---|
+| 2026-12-30 | F1-b、F1-c 完成（只用 AIME24+25，MATH-500 用户决定不跑）：退出门 − 固定 4 轮 −1.5 [−6.0, +3.1] 没有显著差异；随机加深 − 退出门 −11.7 [−18.8, −5.4]；写入 1.0 |
 | 2026-12-30 | 加"实验设置一览"：每个实验的模型、数据、生成方式和 CSV 链接；各小节补 CSV 链接 |
 | 2026-12-30 | 取消 F3-f |
 | 2026-12-30 | 导出精简数据到 `results/ouro-paper/findings-data/`；取消 F2-b（画图）和 F3-e |

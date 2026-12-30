@@ -1,0 +1,7 @@
+method,minus,diff_aime24_25_mean,ci_lo,ci_hi,verdict
+Ouro + exit gate (F1-b),Ouro fixed 4,-1.5,-6.0,3.1,no significant difference
+Ouro + exit gate (F1-b),Ouro fixed 3,3.4,-0.8,8.0,no significant difference
+Ouro + exit gate (F1-b),Ouro fixed 2,19.7,13.8,25.9,significant
+"Ouro random deepening, same mean depth (F1-c)",Ouro + exit gate (F1-b),-11.7,-18.8,-5.4,significant
+"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 4,-13.1,-18.2,-8.3,significant
+"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 2,8.0,2.7,13.9,significant
