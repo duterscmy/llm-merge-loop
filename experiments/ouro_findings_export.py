@@ -134,11 +134,14 @@ def main():
                  ("Ouro random deepening, same mean depth (F1-c)", "Ouro fixed 4"),
                  ("Ouro random deepening, same mean depth (F1-c)", "Ouro fixed 2")):
         diff = {b: [acc[x][k] - acc[y][k] for k in by[b]] for b in aime}
-        pt = 100 * sum(sum(diff[b]) / len(diff[b]) for b in aime) / 2
-        sims = sorted(100 * sum(sum(diff[b][i] for i in d[b]) / len(d[b]) for b in aime) / 2 for d in draws)
-        lo, hi = sims[250], sims[9749]
-        out.append([x, y, r1(pt), r1(lo), r1(hi), "no significant difference" if lo <= 0 <= hi else "significant"])
-    write("f1b_paired_diffs.csv", ["method", "minus", "diff_aime24_25_mean", "ci_lo", "ci_hi", "verdict"], out)
+        mean = lambda d, b, idx: sum(diff[b][i] for i in idx) / len(idx)
+        cells = [(NAMES[b], (b,)) for b in aime] + [("AIME24+25 mean", aime)]
+        for name, members in cells:
+            pt = 100 * sum(mean(None, b, range(len(diff[b]))) for b in members) / len(members)
+            sims = sorted(100 * sum(mean(None, b, d[b]) for b in members) / len(members) for d in draws)
+            lo, hi = sims[250], sims[9749]
+            out.append([name, x, y, r1(pt), r1(lo), r1(hi), "no significant difference" if lo <= 0 <= hi else "significant"])
+    write("f1b_paired_diffs.csv", ["benchmark", "method", "minus", "diff", "ci_lo", "ci_hi", "verdict"], out)
 
     # ---------- Finding 2 ----------
     acc_rows, early_rows, len_rows = [], [], []

@@ -1,7 +1,19 @@
-method,minus,diff_aime24_25_mean,ci_lo,ci_hi,verdict
-Ouro + exit gate (F1-b),Ouro fixed 4,-1.5,-6.0,3.1,no significant difference
-Ouro + exit gate (F1-b),Ouro fixed 3,3.4,-0.8,8.0,no significant difference
-Ouro + exit gate (F1-b),Ouro fixed 2,19.7,13.8,25.9,significant
-"Ouro random deepening, same mean depth (F1-c)",Ouro + exit gate (F1-b),-11.7,-18.8,-5.4,significant
-"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 4,-13.1,-18.2,-8.3,significant
-"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 2,8.0,2.7,13.9,significant
+benchmark,method,minus,diff,ci_lo,ci_hi,verdict
+AIME24,Ouro + exit gate (F1-b),Ouro fixed 4,-1.7,-8.1,5.2,no significant difference
+AIME25,Ouro + exit gate (F1-b),Ouro fixed 4,-1.2,-7.5,5.2,no significant difference
+AIME24+25 mean,Ouro + exit gate (F1-b),Ouro fixed 4,-1.5,-6.0,3.1,no significant difference
+AIME24,Ouro + exit gate (F1-b),Ouro fixed 3,5.4,-1.0,12.3,no significant difference
+AIME25,Ouro + exit gate (F1-b),Ouro fixed 3,1.5,-4.2,7.7,no significant difference
+AIME24+25 mean,Ouro + exit gate (F1-b),Ouro fixed 3,3.4,-0.8,8.0,no significant difference
+AIME24,Ouro + exit gate (F1-b),Ouro fixed 2,24.8,15.8,34.4,significant
+AIME25,Ouro + exit gate (F1-b),Ouro fixed 2,14.6,7.1,22.9,significant
+AIME24+25 mean,Ouro + exit gate (F1-b),Ouro fixed 2,19.7,13.8,25.9,significant
+AIME24,"Ouro random deepening, same mean depth (F1-c)",Ouro + exit gate (F1-b),-12.5,-23.3,-3.3,significant
+AIME25,"Ouro random deepening, same mean depth (F1-c)",Ouro + exit gate (F1-b),-10.8,-20.0,-2.5,significant
+AIME24+25 mean,"Ouro random deepening, same mean depth (F1-c)",Ouro + exit gate (F1-b),-11.7,-18.8,-5.4,significant
+AIME24,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 4,-14.2,-21.7,-7.1,significant
+AIME25,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 4,-12.1,-18.5,-5.6,significant
+AIME24+25 mean,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 4,-13.1,-18.2,-8.3,significant
+AIME24,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 2,12.3,3.5,21.9,significant
+AIME25,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 2,3.8,-2.5,10.6,no significant difference
+AIME24+25 mean,"Ouro random deepening, same mean depth (F1-c)",Ouro fixed 2,8.0,2.7,13.9,significant
