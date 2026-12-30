@@ -3,12 +3,14 @@
 # deepening at the same mean depth (rand, 3 loops with probability 0.38: the gate gives 2.38-2.40 loops per token on
 # the 4096 and 16k tests), both with no budget in the prompt and stopped only at 16,384 reasoning tokens, answer at
 # 4 loops. Compared with the motivation traces of fixed 2 and 4 loops at the same 16,384-token cut (fixed 4: 65.3 at
-# 16k vs 66.1 at 32k). Samples: 4 per competition question, 1 per broad question (1,481 traces per group).
+# 16k vs 66.1 at 32k). Two benchmarks only (user 2026-12-30: findings need not use the full test set):
+# AIME24+25 (competition questions 0-59, 4 samples each, 240 traces) and MATH-500 (broad questions 0-499, 2 samples
+# each, 1,000 traces). --part keeps the question index of the full file, so the samples match a full run.
 #   ouro_unbounded_f1.sh [gate|rand ...]
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; O=$P/ouro/unbounded
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 groups=${*:-gate rand}  # rand = F1-c (cancelled and restored by the user 2026-12-30)
-for g in $groups; do for spec in "competition 0 50 4" "competition 50 0 4" "broad 0 361 1" "broad 361 722 1" "broad 722 0 1"; do
+for g in $groups; do for spec in "competition 0 30 4" "competition 30 60 4" "broad 0 500 2"; do
   set -- $spec
   extra="--quantile 0.2857"; [ $g = rand ] && extra="--share 0.38 --deep 3"
   id=$(OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller sbatch --parsable \
