@@ -18,6 +18,34 @@
 > 主要来源：`results/ouro-paper/checks.json`（`experiments/ouro_paper_checks.py`）、`cost.json`（`experiments/ouro_cost.py`）、
 > `task-depth.json` / `task-depth.png`（`experiments/ouro_task_depth.py`）。
 
+## 实验设置一览（模型、数据、生成方式、CSV）
+
+### 共用的三批原始数据
+
+| 数据 | 模型 | 题目 | 生成方式 | 用在 |
+|---|---|---|---|---|
+| **A. motivation 推理**（不设预算） | Ouro-1.4B-Thinking（官方权重，未训练）固定 2 / 3 / 4 轮；Qwen3-1.7B（官方权重，thinking 模式，非循环参照） | 5 个测试集全集：AIME24 30 题、AIME25 30 题、AMC23 40 题（每题 16 次），MATH-500 500 题、OlympiadBench 581 题（每题 2 次），每个模型 3,762 条 | vLLM（`experiments/ouro_vllm.py sample`），题目不写预算，温度 0.7，最长 32,768 词元；在 512…32k 截断后接 `</think>`，用同一深度贪心作答（≤64 词元） | F1-b/F1-c 的固定深度对照、F2-a、F3-a/b/c |
+| **B. 真实预算运行**（原模型 + 退出门） | Ouro-1.4B-Thinking，退出门 q = 0.2857（2–4 轮） | 5 个测试集全集，采样次数同上 | 自写解码（`experiments/ouro_depth_controller.py eval`），预算 4096 和 16384 串行轮数，题目写预算，温度 0.7，作答 4 轮 | F1-a、F3-d |
+| **C. 不设预算的退出门 / 随机加深**（排队中） | Ouro-1.4B-Thinking；F1-b 用退出门 q = 0.2857，F1-c 每个词元以 0.38 的概率走 3 轮、否则 2 轮 | 只用 AIME24 + AIME25（60 题 × 4 次）和 MATH-500（500 题 × 2 次） | 自写解码，题目不写预算（`--plain-prompt`），推理截到 16,384 词元后作答，作答 4 轮，温度 0.7（`scripts/slurm/ouro_unbounded_f1.sh`） | F1-b、F1-c |
+
+- 题目文件：`results/ouro-controller/data/competition.json`（AIME24 0–29、AIME25 30–59、AMC23 60–99）、`broad.json`（MATH-500 0–499、OlympiadBench 500–1080）。
+- MATH-500 难度标签：HuggingFaceH4/MATH-500，逐题核对 500/500 一致，存于 `results/ouro-paper/math500-levels.json`。
+- 原始推理在集群 `$P/ouro/motivation/`（A）、`$P/ouro/rl-4096/test/base/` 和 `$P/ouro/test-16k/base/`（B）、`$P/ouro/unbounded/`（C）；评分后的中间结果在 `results/ouro-paper/`（`motivation-rows.json`、`checks.json`、`cost.json`、`task-depth.json`）。
+- CSV 由 `experiments/ouro_findings_export.py` 生成，说明见 [findings-data/README.md](../../results/ouro-paper/findings-data/README.md)。
+
+### 每个实验
+
+| 编号 | 内容 | 模型 | 数据 | CSV |
+|---|---|---|---|---|
+| F1-a | 退出门下每个词元的深度分布 | 1.4B + 退出门 | B：5 个测试集，预算 4096 / 16384 | [`f1a_gate_depth_distribution.csv`](../../results/ouro-paper/findings-data/f1a_gate_depth_distribution.csv) |
+| F1-b | 不设预算，退出门对固定 2 / 4 轮（截到 16,384 词元） | 1.4B + 退出门；对照为 1.4B 固定 2 / 3 / 4 轮 | C（退出门）+ A（固定深度在 16,384 处的截断），AIME24+25 和 MATH-500，按题配对 | [`f1b_no_budget_16k_tokens.csv`](../../results/ouro-paper/findings-data/f1b_no_budget_16k_tokens.csv)（退出门一行待补） |
+| F1-c | 同平均深度的随机加深 | 1.4B 随机加深（平均 2.38 轮） | C，同上 | 同上（随机加深一行待补） |
+| F2-a | 截断后立即作答的正确率；截到 2k 已答对的比例；不设预算的长度 | 1.4B 固定 2 / 3 / 4 轮；Qwen3-1.7B | A：5 个测试集 | [`f2_accuracy_per_token_cut.csv`](../../results/ouro-paper/findings-data/f2_accuracy_per_token_cut.csv)、[`f2_already_right_share.csv`](../../results/ouro-paper/findings-data/f2_already_right_share.csv)、[`f2_unbounded_length.csv`](../../results/ouro-paper/findings-data/f2_unbounded_length.csv) |
+| F3-a | 同等串行轮数下固定 2 / 3 / 4 轮的预算曲线 | 1.4B 固定 2 / 3 / 4 轮 | A：5 个测试集，预算 B 下 d 轮截在 B/d 词元 | [`f3a_fixed_depth_vs_budget_5bench.csv`](../../results/ouro-paper/findings-data/f3a_fixed_depth_vs_budget_5bench.csv)；对照真实运行：[`f3_posthoc_vs_real_budget.csv`](../../results/ouro-paper/findings-data/f3_posthoc_vs_real_budget.csv) |
+| F3-b | 分基准的最优深度和长度 | 1.4B 固定 2 / 3 / 4 轮 | A：5 个测试集分开算 | [`f3b_per_benchmark_accuracy.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_accuracy.csv)、[`f3b_per_benchmark_depth_gain.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_depth_gain.csv)、[`f3b_per_benchmark_length.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_length.csv) |
+| F3-c | MATH-500 按难度分组（主证据） | 1.4B 固定 2 / 3 / 4 轮 | A：MATH-500 500 题 × 2 次，按难度分 1–2 / 3 / 4 / 5 级 | [`f3c_math500_level_accuracy.csv`](../../results/ouro-paper/findings-data/f3c_math500_level_accuracy.csv)、[`f3c_math500_level_depth_gain.csv`](../../results/ouro-paper/findings-data/f3c_math500_level_depth_gain.csv)、[`f3c_math500_L5_vs_L1-2.csv`](../../results/ouro-paper/findings-data/f3c_math500_L5_vs_L1-2.csv) |
+| F3-d | 退出门对难度和任务不敏感 | 1.4B + 退出门 | B：5 个测试集，按基准和 MATH-500 难度分 | [`f3d_gate_depth_by_task.csv`](../../results/ouro-paper/findings-data/f3d_gate_depth_by_task.csv) |
+
 ## 总览
 
 | Finding | 核心论断 | 现有证据 | 状态 | 待补 |
@@ -45,7 +73,7 @@ stop early. For the same total number of loops, this is also more accurate than 
 | 4096 | 2.40 | 60.2% | 39.8% | 0.6% |
 | 16384 | 2.38 | 63.9% | 36.1% | 0.5% |
 
-来源：`cost.json`（原模型 + 退出门 q 0.2857 的完整测试）。
+来源：`cost.json`（原模型 + 退出门 q 0.2857 的完整测试）。数据：[`f1a_gate_depth_distribution.csv`](../../results/ouro-paper/findings-data/f1a_gate_depth_distribution.csv)。
 
 ### 1.2 同等串行轮数下，退出门对固定深度（带预算：新结构下移到 Finding 3 或附录）
 
@@ -120,7 +148,7 @@ the model is often already correct. ... Standard reasoning models behave in a si
 | Ouro 4 轮 | 18.3 | 29.8 | 42.5 | 53.5 | 60.0 | 65.3 | 66.1 |
 | Qwen3-1.7B | 15.4 | 26.7 | 37.2 | 46.4 | 55.9 | 61.6 | 63.6 |
 
-来源：`checks.json` 的 "motivation accuracy per cut" 和 "motivation lengths and early answers"。
+来源：`checks.json` 的 "motivation accuracy per cut" 和 "motivation lengths and early answers"。数据：[`f2_accuracy_per_token_cut.csv`](../../results/ouro-paper/findings-data/f2_accuracy_per_token_cut.csv)、[`f2_already_right_share.csv`](../../results/ouro-paper/findings-data/f2_already_right_share.csv)、[`f2_unbounded_length.csv`](../../results/ouro-paper/findings-data/f2_unbounded_length.csv)。
 
 ### 待更新（Finding 2）
 
@@ -149,6 +177,7 @@ for every budget.*
 | 32k | 50.4 | 59.8* | **60.0** | 3 轮 ≈ 4 轮 |
 | 64k | 51.1 | 62.7* | **65.3** | 4 轮 |
 
+- 数据：[`f3a_fixed_depth_vs_budget_5bench.csv`](../../results/ouro-paper/findings-data/f3a_fixed_depth_vs_budget_5bench.csv)；事后截断和真实运行的对照：[`f3_posthoc_vs_real_budget.csv`](../../results/ouro-paper/findings-data/f3_posthoc_vs_real_budget.csv)。
 - 不限预算时，2 轮比 4 轮多写 28% 的词元（10,849 对 8,478），正确率仍低 15 分（51.1 对 66.1）：轮数少时模型写得更长，但补不回质量。
 
 ### 3.2 分基准（初步；导师建议的任务相关证据）
@@ -164,6 +193,8 @@ for every budget.*
 | AMC23 | 2 | 2 = 3 | 3 | 3 = 4 | 3 = 4 | 4 |
 | AIME24 | 2 = 3 | 2 = 3 | 3 = 4 | 3 = 4 | 3 = 4 | 4 |
 | AIME25 | 2 = 3 | 2 = 3 | 2 = 3 | 3 = 4 | 3 = 4 | 3 = 4 |
+
+数据：[`f3b_per_benchmark_accuracy.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_accuracy.csv)、[`f3b_per_benchmark_depth_gain.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_depth_gain.csv)、[`f3b_per_benchmark_length.csv`](../../results/ouro-paper/findings-data/f3b_per_benchmark_length.csv)。
 
 （只列显著最好的深度；"=" 表示和最好的深度配对差没有显著差异，只比较相邻深度。）
 
@@ -184,6 +215,7 @@ for every budget.*
 | 4 级 | 128 | 3.3k | −7.0 [−11.8, −2.4] | +4.8 [+0.8, +8.9] |
 | 5 级 | 134 | 5.6k | −7.7 [−12.3, −3.1] | +11.5 [+6.7, +16.4] |
 
+- 数据：[`f3c_math500_level_accuracy.csv`](../../results/ouro-paper/findings-data/f3c_math500_level_accuracy.csv)、[`f3c_math500_level_depth_gain.csv`](../../results/ouro-paper/findings-data/f3c_math500_level_depth_gain.csv)、[`f3c_math500_L5_vs_L1-2.csv`](../../results/ouro-paper/findings-data/f3c_math500_L5_vs_L1-2.csv)。
 - **难题对深度更敏感，两个方向都是：** 预算紧时，多一轮让 5 级题比 1–2 级多亏 6.9 [−12.9, −0.9]；
   预算松时，多一轮让 5 级题多赚 7.8 [+2.1, +13.6]。
 
@@ -196,7 +228,7 @@ for every budget.*
 | 加深的词元比例（4096） | 36% | 36% | 34% | 36% |
 
 跨基准也一样：4096 下 36–42%，16k 下 34–39%。门只看当前词元，不看题目难度和剩余预算，所以每类题都按差不多的比例加深。
-这直接支撑"需要在预算下学习分配"的方法动机。
+这直接支撑"需要在预算下学习分配"的方法动机。数据：[`f3d_gate_depth_by_task.csv`](../../results/ouro-paper/findings-data/f3d_gate_depth_by_task.csv)。
 
 **建议加在 finding 3 后面的一句：**
 
@@ -213,6 +245,7 @@ for every budget.*
 
 | 日期 | 内容 |
 |---|---|
+| 2026-12-30 | 加"实验设置一览"：每个实验的模型、数据、生成方式和 CSV 链接；各小节补 CSV 链接 |
 | 2026-12-30 | 取消 F3-f |
 | 2026-12-30 | 导出精简数据到 `results/ouro-paper/findings-data/`；取消 F2-b（画图）和 F3-e |
 | 2026-12-30 | F1-b、F1-c 精简为 AIME24+25 和 MATH-500 两个测试集，重交为 43023029–43023034 |
