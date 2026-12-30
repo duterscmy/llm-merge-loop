@@ -149,20 +149,21 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
     with record=True the decisions (features, hidden states, actions, probabilities) that were not forced."""
     import torch
 
-    from experiments.ouro_depth_length import HEADS, LAYERS, WIDTH, Pool
+    from experiments.ouro_depth_length import HEADS, WIDTH, Pool
 
     loops = {"2": 2, "3": 3}.get(mode, DEEP)
     out = [None] * len(prompts)
     steps = max(budgets) // BASE if max_tokens is None else min(max(budgets) // BASE, max_tokens)
     capacity = max(map(len, prompts)) + steps + 2
     # the batch size always as for 4 loops, so that every group sees the same batches (same numerics, same noise)
-    size = max(1, min(len(prompts), int(memory / (capacity * DEEP * LAYERS * HEADS * WIDTH * 4))))
+    layers = model.config.num_hidden_layers  # 24 for Ouro-1.4B, 48 for Ouro-2.6B
+    size = max(1, min(len(prompts), int(memory / (capacity * DEEP * layers * HEADS * WIDTH * 4))))
     order = sorted(range(len(prompts)), key=lambda i: -len(prompts[i]))
     ends = generate.ends
     for begin in range(0, len(order), size):
         part = order[begin:begin + size]
         rows = len(part)
-        pool = Pool(rows, capacity, loops)
+        pool = Pool(rows, capacity, loops, layers)
         budget = torch.tensor([budgets[i] for i in part], device="cuda", dtype=torch.float32)
         spent = torch.zeros(rows, device="cuda")
         written = torch.zeros(rows, device="cuda")

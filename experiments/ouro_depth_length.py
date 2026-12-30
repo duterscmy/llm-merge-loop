@@ -65,12 +65,12 @@ def prepare(args):
 class Pool:
     """One row of preallocated keys and values per running request."""
 
-    def __init__(self, rows, capacity, depth):
+    def __init__(self, rows, capacity, depth, layers=LAYERS):
         shape = (rows, HEADS, capacity, WIDTH)
         # Zeros, not empty: masked slots still enter attention with weight 0, and 0 x NaN left over in reused
         # memory (after training in the same process) would be NaN.
         self.keys, self.values = ([torch.zeros(shape, dtype=torch.bfloat16, device="cuda")
-                                   for _ in range(LAYERS * depth)] for _ in range(2))
+                                   for _ in range(layers * depth)] for _ in range(2))
         self.length = torch.zeros(rows, dtype=torch.long, device="cuda")
         self.every, self.row, self.longest = torch.arange(rows, device="cuda"), None, 0
 
@@ -117,9 +117,10 @@ def forward(model, ids, position, mask, pool, depth, rule=None):
 def serve(model, requests, depth, capacity, temperature, stopped, deadline, memory=46e9, rule=None):
     """Continuous batching. Yields (request, tokens, finished); at the deadline, what is still running.
     With a rule (see forward), request["deeper"] lists for every new token whether it went deeper."""
-    rows = max(1, min(len(requests), int(memory / (capacity * depth * LAYERS * HEADS * WIDTH * 4))))
+    layers = model.config.num_hidden_layers  # 24 for Ouro-1.4B, 48 for Ouro-2.6B
+    rows = max(1, min(len(requests), int(memory / (capacity * depth * layers * HEADS * WIDTH * 4))))
     print(f"depth {depth}: {len(requests)} requests, {rows} at a time", flush=True)
-    pool, waiting, running = Pool(rows, capacity, depth), list(reversed(requests)), [None] * rows
+    pool, waiting, running = Pool(rows, capacity, depth, layers), list(reversed(requests)), [None] * rows
     token = torch.zeros(rows, dtype=torch.long, device="cuda")
 
     def pick(logits):
