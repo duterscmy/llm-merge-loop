@@ -1,0 +1,16 @@
+contrast,metric,diff,ci_lo,ci_hi,verdict
+softgate - base @ 4096,deep share (pooled tokens),-2.486,-2.916,-2.077,significant
+softgate - base @ 4096,deep share (mean of traces),-3.31,-3.693,-2.924,significant
+softgate - base @ 4096,loops per token,-0.024,-0.029,-0.02,significant
+softgate - base @ 4096,tokens,-176.05,-198.355,-154.23,significant
+softgate - base @ 4096,finished,16.183,13.339,19.353,significant
+softgate - base @ 16384,deep share (pooled tokens),12.137,11.665,12.61,significant
+softgate - base @ 16384,deep share (mean of traces),11.554,11.176,11.939,significant
+softgate - base @ 16384,loops per token,0.134,0.129,0.14,significant
+softgate - base @ 16384,tokens,-821.296,-889.908,-757.581,significant
+softgate - base @ 16384,finished,8.265,6.453,10.166,significant
+interaction: (sg - base @ 16384) - (sg - base @ 4096),deep share (pooled tokens),14.624,14.116,15.151,significant
+interaction: (sg - base @ 16384) - (sg - base @ 4096),deep share (mean of traces),14.864,14.436,15.305,significant
+interaction: (sg - base @ 16384) - (sg - base @ 4096),loops per token,0.159,0.153,0.164,significant
+interaction: (sg - base @ 16384) - (sg - base @ 4096),tokens,-645.246,-718.387,-576.755,significant
+interaction: (sg - base @ 16384) - (sg - base @ 4096),finished,-7.917,-11.874,-4.184,significant
