@@ -1,0 +1,4 @@
+loops_per_token,budget_serial_loops,posthoc_cut_accuracy,real_budget_run_accuracy
+2,4096,35.1,36.0
+2,16384,47.3,46.7
+3,4096,35.1,34.3

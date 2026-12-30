@@ -1,0 +1,169 @@
+model,benchmark,token_cut,pct_of_finally_right_traces_already_right,finally_right_traces
+Ouro fixed 2,MATH-500,512,57.0,755
+Ouro fixed 2,MATH-500,1024,77.7,755
+Ouro fixed 2,MATH-500,2048,89.4,755
+Ouro fixed 2,MATH-500,4096,95.1,755
+Ouro fixed 2,MATH-500,8192,97.4,755
+Ouro fixed 2,MATH-500,16384,99.3,755
+Ouro fixed 2,MATH-500,32768,100.0,755
+Ouro fixed 2,OlympiadBench,512,24.9,622
+Ouro fixed 2,OlympiadBench,1024,49.8,622
+Ouro fixed 2,OlympiadBench,2048,68.3,622
+Ouro fixed 2,OlympiadBench,4096,82.8,622
+Ouro fixed 2,OlympiadBench,8192,93.4,622
+Ouro fixed 2,OlympiadBench,16384,99.0,622
+Ouro fixed 2,OlympiadBench,32768,100.0,622
+Ouro fixed 2,AMC23,512,28.0,479
+Ouro fixed 2,AMC23,1024,52.0,479
+Ouro fixed 2,AMC23,2048,66.6,479
+Ouro fixed 2,AMC23,4096,77.9,479
+Ouro fixed 2,AMC23,8192,88.3,479
+Ouro fixed 2,AMC23,16384,97.7,479
+Ouro fixed 2,AMC23,32768,100.0,479
+Ouro fixed 2,AIME24,512,2.2,137
+Ouro fixed 2,AIME24,1024,7.3,137
+Ouro fixed 2,AIME24,2048,24.1,137
+Ouro fixed 2,AIME24,4096,44.5,137
+Ouro fixed 2,AIME24,8192,76.6,137
+Ouro fixed 2,AIME24,16384,93.4,137
+Ouro fixed 2,AIME24,32768,100.0,137
+Ouro fixed 2,AIME25,512,0.9,111
+Ouro fixed 2,AIME25,1024,10.8,111
+Ouro fixed 2,AIME25,2048,39.6,111
+Ouro fixed 2,AIME25,4096,79.3,111
+Ouro fixed 2,AIME25,8192,91.9,111
+Ouro fixed 2,AIME25,16384,98.2,111
+Ouro fixed 2,AIME25,32768,100.0,111
+Ouro fixed 2,5-benchmark mean,512,22.6,
+Ouro fixed 2,5-benchmark mean,1024,39.5,
+Ouro fixed 2,5-benchmark mean,2048,57.6,
+Ouro fixed 2,5-benchmark mean,4096,75.9,
+Ouro fixed 2,5-benchmark mean,8192,89.5,
+Ouro fixed 2,5-benchmark mean,16384,97.5,
+Ouro fixed 2,5-benchmark mean,32768,100.0,
+Ouro fixed 3,MATH-500,512,56.6,828
+Ouro fixed 3,MATH-500,1024,80.4,828
+Ouro fixed 3,MATH-500,2048,91.2,828
+Ouro fixed 3,MATH-500,4096,96.7,828
+Ouro fixed 3,MATH-500,8192,98.6,828
+Ouro fixed 3,MATH-500,16384,99.5,828
+Ouro fixed 3,MATH-500,32768,100.0,828
+Ouro fixed 3,OlympiadBench,512,29.6,716
+Ouro fixed 3,OlympiadBench,1024,54.7,716
+Ouro fixed 3,OlympiadBench,2048,70.9,716
+Ouro fixed 3,OlympiadBench,4096,86.3,716
+Ouro fixed 3,OlympiadBench,8192,95.3,716
+Ouro fixed 3,OlympiadBench,16384,98.6,716
+Ouro fixed 3,OlympiadBench,32768,100.0,716
+Ouro fixed 3,AMC23,512,27.7,552
+Ouro fixed 3,AMC23,1024,48.2,552
+Ouro fixed 3,AMC23,2048,67.8,552
+Ouro fixed 3,AMC23,4096,83.5,552
+Ouro fixed 3,AMC23,8192,93.1,552
+Ouro fixed 3,AMC23,16384,98.7,552
+Ouro fixed 3,AMC23,32768,100.0,552
+Ouro fixed 3,AIME24,512,1.3,232
+Ouro fixed 3,AIME24,1024,8.2,232
+Ouro fixed 3,AIME24,2048,26.3,232
+Ouro fixed 3,AIME24,4096,54.7,232
+Ouro fixed 3,AIME24,8192,79.7,232
+Ouro fixed 3,AIME24,16384,94.8,232
+Ouro fixed 3,AIME24,32768,100.0,232
+Ouro fixed 3,AIME25,512,0.0,183
+Ouro fixed 3,AIME25,1024,9.8,183
+Ouro fixed 3,AIME25,2048,33.9,183
+Ouro fixed 3,AIME25,4096,62.3,183
+Ouro fixed 3,AIME25,8192,74.9,183
+Ouro fixed 3,AIME25,16384,94.0,183
+Ouro fixed 3,AIME25,32768,100.0,183
+Ouro fixed 3,5-benchmark mean,512,23.1,
+Ouro fixed 3,5-benchmark mean,1024,40.3,
+Ouro fixed 3,5-benchmark mean,2048,58.0,
+Ouro fixed 3,5-benchmark mean,4096,76.7,
+Ouro fixed 3,5-benchmark mean,8192,88.3,
+Ouro fixed 3,5-benchmark mean,16384,97.1,
+Ouro fixed 3,5-benchmark mean,32768,100.0,
+Ouro fixed 4,MATH-500,512,57.8,839
+Ouro fixed 4,MATH-500,1024,79.0,839
+Ouro fixed 4,MATH-500,2048,90.2,839
+Ouro fixed 4,MATH-500,4096,95.9,839
+Ouro fixed 4,MATH-500,8192,98.7,839
+Ouro fixed 4,MATH-500,16384,99.9,839
+Ouro fixed 4,MATH-500,32768,100.0,839
+Ouro fixed 4,OlympiadBench,512,27.2,734
+Ouro fixed 4,OlympiadBench,1024,49.7,734
+Ouro fixed 4,OlympiadBench,2048,69.8,734
+Ouro fixed 4,OlympiadBench,4096,87.9,734
+Ouro fixed 4,OlympiadBench,8192,94.6,734
+Ouro fixed 4,OlympiadBench,16384,99.0,734
+Ouro fixed 4,OlympiadBench,32768,100.0,734
+Ouro fixed 4,AMC23,512,26.1,564
+Ouro fixed 4,AMC23,1024,46.3,564
+Ouro fixed 4,AMC23,2048,66.3,564
+Ouro fixed 4,AMC23,4096,84.2,564
+Ouro fixed 4,AMC23,8192,93.4,564
+Ouro fixed 4,AMC23,16384,98.8,564
+Ouro fixed 4,AMC23,32768,100.0,564
+Ouro fixed 4,AIME24,512,1.9,263
+Ouro fixed 4,AIME24,1024,6.1,263
+Ouro fixed 4,AIME24,2048,28.9,263
+Ouro fixed 4,AIME24,4096,55.5,263
+Ouro fixed 4,AIME24,8192,79.8,263
+Ouro fixed 4,AIME24,16384,96.6,263
+Ouro fixed 4,AIME24,32768,100.0,263
+Ouro fixed 4,AIME25,512,0.0,195
+Ouro fixed 4,AIME25,1024,9.2,195
+Ouro fixed 4,AIME25,2048,39.0,195
+Ouro fixed 4,AIME25,4096,57.9,195
+Ouro fixed 4,AIME25,8192,72.8,195
+Ouro fixed 4,AIME25,16384,93.8,195
+Ouro fixed 4,AIME25,32768,100.0,195
+Ouro fixed 4,5-benchmark mean,512,22.6,
+Ouro fixed 4,5-benchmark mean,1024,38.1,
+Ouro fixed 4,5-benchmark mean,2048,58.8,
+Ouro fixed 4,5-benchmark mean,4096,76.3,
+Ouro fixed 4,5-benchmark mean,8192,87.9,
+Ouro fixed 4,5-benchmark mean,16384,97.6,
+Ouro fixed 4,5-benchmark mean,32768,100.0,
+Qwen3-1.7B,MATH-500,512,44.9,860
+Qwen3-1.7B,MATH-500,1024,67.3,860
+Qwen3-1.7B,MATH-500,2048,84.4,860
+Qwen3-1.7B,MATH-500,4096,92.3,860
+Qwen3-1.7B,MATH-500,8192,97.0,860
+Qwen3-1.7B,MATH-500,16384,99.7,860
+Qwen3-1.7B,MATH-500,32768,100.0,860
+Qwen3-1.7B,OlympiadBench,512,18.9,774
+Qwen3-1.7B,OlympiadBench,1024,40.8,774
+Qwen3-1.7B,OlympiadBench,2048,60.6,774
+Qwen3-1.7B,OlympiadBench,4096,76.7,774
+Qwen3-1.7B,OlympiadBench,8192,89.4,774
+Qwen3-1.7B,OlympiadBench,16384,97.0,774
+Qwen3-1.7B,OlympiadBench,32768,100.0,774
+Qwen3-1.7B,AMC23,512,24.0,529
+Qwen3-1.7B,AMC23,1024,45.6,529
+Qwen3-1.7B,AMC23,2048,59.9,529
+Qwen3-1.7B,AMC23,4096,68.4,529
+Qwen3-1.7B,AMC23,8192,87.7,529
+Qwen3-1.7B,AMC23,16384,97.5,529
+Qwen3-1.7B,AMC23,32768,100.0,529
+Qwen3-1.7B,AIME24,512,3.9,228
+Qwen3-1.7B,AIME24,1024,6.1,228
+Qwen3-1.7B,AIME24,2048,23.2,228
+Qwen3-1.7B,AIME24,4096,41.2,228
+Qwen3-1.7B,AIME24,8192,68.4,228
+Qwen3-1.7B,AIME24,16384,87.7,228
+Qwen3-1.7B,AIME24,32768,100.0,228
+Qwen3-1.7B,AIME25,512,0.0,170
+Qwen3-1.7B,AIME25,1024,10.6,170
+Qwen3-1.7B,AIME25,2048,26.5,170
+Qwen3-1.7B,AIME25,4096,58.2,170
+Qwen3-1.7B,AIME25,8192,74.7,170
+Qwen3-1.7B,AIME25,16384,94.1,170
+Qwen3-1.7B,AIME25,32768,100.0,170
+Qwen3-1.7B,5-benchmark mean,512,18.3,
+Qwen3-1.7B,5-benchmark mean,1024,34.1,
+Qwen3-1.7B,5-benchmark mean,2048,50.9,
+Qwen3-1.7B,5-benchmark mean,4096,67.4,
+Qwen3-1.7B,5-benchmark mean,8192,83.4,
+Qwen3-1.7B,5-benchmark mean,16384,95.2,
+Qwen3-1.7B,5-benchmark mean,32768,100.0,

@@ -1,0 +1,19 @@
+budget_serial_loops,grouping,group,mean_reasoning_tokens,pct_tokens_deepened,pct_finished_within_budget
+4096,benchmark,MATH-500,1290,35.5,57.2
+4096,benchmark,OlympiadBench,1571,40.6,23.5
+4096,benchmark,AMC23,1541,37.8,26.9
+4096,benchmark,AIME24,1691,41.4,0.6
+4096,benchmark,AIME25,1681,42.1,2.3
+4096,MATH-500 level,L1-2,962,36.2,
+4096,MATH-500 level,L3,1233,35.6,
+4096,MATH-500 level,L4,1391,34.2,
+4096,MATH-500 level,L5,1564,36.2,
+16384,benchmark,MATH-500,2472,34.4,86.3
+16384,benchmark,OlympiadBench,4400,39.4,57.8
+16384,benchmark,AMC23,3950,35.7,69.5
+16384,benchmark,AIME24,6014,36.9,32.5
+16384,benchmark,AIME25,5853,38.9,28.8
+16384,MATH-500 level,L1-2,1319,35.5,
+16384,MATH-500 level,L3,1926,34.7,
+16384,MATH-500 level,L4,2651,33.7,
+16384,MATH-500 level,L5,3873,34.4,

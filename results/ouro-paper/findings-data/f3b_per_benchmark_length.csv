@@ -1,0 +1,6 @@
+benchmark,questions,mean_tokens_2_loops,mean_tokens_3_loops,mean_tokens_4_loops
+MATH-500,500,4633,3226,3131
+OlympiadBench,581,9552,7844,7653
+AMC23,40,8499,6310,5854
+AIME24,30,16296,13373,12320
+AIME25,30,15266,13507,13433

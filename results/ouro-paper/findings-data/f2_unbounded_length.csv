@@ -1,0 +1,21 @@
+model,benchmark,traces,mean_reasoning_tokens,pct_finished_within_32k
+Ouro fixed 2,MATH-500,1000,4633,98.9
+Ouro fixed 2,OlympiadBench,1162,9552,97.9
+Ouro fixed 2,AMC23,640,8499,98.3
+Ouro fixed 2,AIME24,480,16296,96.2
+Ouro fixed 2,AIME25,480,15266,97.5
+Ouro fixed 3,MATH-500,1000,3226,100.0
+Ouro fixed 3,OlympiadBench,1162,7844,99.3
+Ouro fixed 3,AMC23,640,6310,99.1
+Ouro fixed 3,AIME24,480,13373,97.3
+Ouro fixed 3,AIME25,480,13507,99.0
+Ouro fixed 4,MATH-500,1000,3131,99.9
+Ouro fixed 4,OlympiadBench,1162,7653,99.1
+Ouro fixed 4,AMC23,640,5854,99.5
+Ouro fixed 4,AIME24,480,12320,97.5
+Ouro fixed 4,AIME25,480,13433,98.1
+Qwen3-1.7B,MATH-500,1000,5066,99.3
+Qwen3-1.7B,OlympiadBench,1162,10537,98.0
+Qwen3-1.7B,AMC23,640,9152,98.6
+Qwen3-1.7B,AIME24,480,16835,95.2
+Qwen3-1.7B,AIME25,480,17049,94.6
