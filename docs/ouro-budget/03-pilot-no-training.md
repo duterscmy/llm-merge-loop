@@ -6,7 +6,7 @@
 
 对应导师的 proposal [01-proposal.md](01-proposal.md)。实验时间 2026-12-16 至 2026-12-22。
 
-现状总结、判断和后续计划见 [06-plan.md](06-plan.md)。
+现状总结、判断和后续计划见 [00_status_and_plan.md](00_status_and_plan.md)。
 
 ## 先说清楚几个词
 

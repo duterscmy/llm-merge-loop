@@ -7,7 +7,7 @@
 > - 第四步（最多 3 轮的门）的动机是降低 W，改口径后取消。
 > - 第二步测速已获同意（12-28），作业已排队：深度生成 42925330、42925331，计时 42925332、42925333。
 >
-> 替代 [10-paper-plan.md](10-paper-plan.md) 里原来的 M5（现编号 R-6）。这里只修正成本，不重跑正确率评估，也不做新训练。
+> 替代 [00_status_and_plan.md](00_status_and_plan.md) 里原来的 M5（现编号 R-6）。这里只修正成本，不重跑正确率评估，也不做新训练。
 >
 > - 脚本：`experiments/ouro_cost.py`（第一、三步，CPU）、`experiments/ouro_latency.py` 和 `scripts/slurm/ouro_latency.sh`（第二步，GPU）
 > - 结果：`results/ouro-paper/cost.json`
@@ -174,4 +174,4 @@
 **对论文措辞的影响：**
 - 摘要和 introduction 里的 "compute budget" 改成 "serial-loop budget"，真实成本一律说 "batch-1 latency"；
 - 不出现 "total compute" / "节省计算"；
-- 正文 4.4 节给出实测 L/S（英文草稿见 [10-paper-plan.md](10-paper-plan.md) R-6）。
+- 正文 4.4 节给出实测 L/S（英文草稿见 [00_status_and_plan.md](00_status_and_plan.md) R-6）。

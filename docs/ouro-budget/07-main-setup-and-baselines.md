@@ -1,6 +1,6 @@
 # Ouro 预算实验 · 正式实验（一）：环境、训练数据、原模型基线（2026-12-22）
 
-> 原 `results/OURO_NEXT_STEPS.md` 第 9.1–9.4 节。计划见 [06-plan.md](06-plan.md)，RL 结果见 [08-main-rl-results.md](08-main-rl-results.md)。
+> 原 `results/OURO_NEXT_STEPS.md` 第 9.1–9.4 节。计划见 [00_status_and_plan.md](00_status_and_plan.md)，RL 结果见 [08-main-rl-results.md](08-main-rl-results.md)。
 
 
 ## 1. 环境

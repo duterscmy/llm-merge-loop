@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""CPU-only checks for the paper plan (docs/ouro-budget/10-paper-plan.md). Recomputes from saved traces:
+"""CPU-only checks for the paper plan (docs/ouro-budget/00_status_and_plan.md, appendix A.1). Recomputes from saved traces:
 
   1. motivation traces (no budget in the prompt, forced answer at cuts 512..32k): accuracy per cut, 5-benchmark mean
      and pooled; fixed depth d under a total-loop budget B read at the cut B/d (log-length interpolation between cuts);
