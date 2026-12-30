@@ -137,7 +137,7 @@ def features(model, outs, spent, written, budget):
 
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
-             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None, tau=1.0):
+             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None, tau=1.0, max_tokens=None):
     """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
     "ctrl" (greedy decisions), "sample", or "softgate" / "softgate-greedy" (ouro_depth_rl.py: after loop k = 2, 3
     one more loop with probability sigmoid((logit(quantile) - logit(cdf_k)) / tau), cdf_k the cumulative exit
@@ -153,7 +153,8 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
 
     loops = {"2": 2, "3": 3}.get(mode, DEEP)
     out = [None] * len(prompts)
-    capacity = max(map(len, prompts)) + max(budgets) // BASE + 2
+    steps = max(budgets) // BASE if max_tokens is None else min(max(budgets) // BASE, max_tokens)
+    capacity = max(map(len, prompts)) + steps + 2
     # the batch size always as for 4 loops, so that every group sees the same batches (same numerics, same noise)
     size = max(1, min(len(prompts), int(memory / (capacity * DEEP * LAYERS * HEADS * WIDTH * 4))))
     order = sorted(range(len(prompts)), key=lambda i: -len(prompts[i]))
@@ -171,7 +172,7 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
         p = None
         logs = []
         token = torch.zeros(rows, dtype=torch.long, device="cuda")
-        for step in range(max(budgets) // BASE + 1):
+        for step in range(steps + 1):
             if step == 0:  # prompts one by one
                 outs = [[] for _ in range(loops)]
                 for r, i in enumerate(part):
@@ -189,6 +190,8 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
                 outs = run_loops(model, token[:, None], pool.length[:, None], mask, pool, loops)
                 pool.length = pool.length + 1
             active &= spent + BASE <= budget
+            if max_tokens is not None:
+                active &= written < max_tokens
             if not active.any():
                 break
             logits, x = features(model, outs, spent, written, budget)
@@ -458,7 +461,7 @@ def evaluate(args):
     began = time.time()
     traces = generate(model, prompts, [b] * len(prompts), keys, noise, args.group, controller, share=args.share,
                       threshold=args.threshold, memory=args.memory * 1e9, deep=args.deep,
-                      quantile=args.quantile)
+                      quantile=args.quantile, max_tokens=args.max_tokens)
     thought = time.time() - began
     found = answers(model, prompts, traces, suffix, depth=args.answer_depth)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -655,6 +658,7 @@ def main():
     parser.add_argument("--part", type=int, nargs=2, default=(0, 0))
     parser.add_argument("--save-depths", action="store_true", help="eval: also write prompt, tokens and depths per trace")
     parser.add_argument("--samples", type=int, default=2)
+    parser.add_argument("--max-tokens", type=int, help="eval: also stop the reasoning after this many tokens")
     parser.add_argument("--group-size", dest="group_size", type=int, default=8)
     parser.add_argument("--questions-per-gpu", type=int, nargs="+", default=[16, 8], help="train: per budget")
     parser.add_argument("--steps", type=int, default=100)
