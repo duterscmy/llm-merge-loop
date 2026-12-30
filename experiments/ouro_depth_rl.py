@@ -256,19 +256,32 @@ def train(args):
         tick = time.time()
         start = ((step - 1) * per_step + rank * args.questions_per_gpu) % len(pool)
         mine = [pool[(start + i) % len(pool)] for i in range(args.questions_per_gpu)]
-        prompts, keys = [], []
+        prompts, keys, budgets = [], [], []
         for j, q in enumerate(mine):
+            qid = (step * world + rank) * args.questions_per_gpu + j
+            # R-11 mixed budgets: each question (its whole group) gets one budget, cycling through --train-budgets
+            b = args.train_budgets[qid % len(args.train_budgets)] if args.train_budgets else args.budget
             for k in range(args.group):
-                prompts.append(prompt(q["question"], args.prompt_budget or args.budget))
-                keys.append(((step * world + rank) * args.questions_per_gpu + j) * args.group + k)
-        traces = generate(sampler, prompts, [args.budget] * len(prompts), keys, noise, args.mode,
-                          memory=args.memory * 1e9, quantile=args.quantile, tau=args.tau)
+                prompts.append(prompt(q["question"], args.prompt_budget or b))
+                keys.append(qid * args.group + k)
+                budgets.append(b)
+        traces = [None] * len(prompts)
+        for b in sorted(set(budgets)):  # one decode per budget, so the KV pool is sized for that budget only
+            idx = [i for i, x in enumerate(budgets) if x == b]
+            for i, t in zip(idx, generate(sampler, [prompts[i] for i in idx], [b] * len(idx), [keys[i] for i in idx],
+                                          noise, args.mode, memory=args.memory * 1e9, quantile=args.quantile,
+                                          tau=args.tau)):
+                traces[i] = t
         sampled = time.time() - tick
         found = answers(sampler, prompts, traces, suffix, depth=args.answer_depth)
         reward = [float(same(a, mine[i // args.group]["target"])) for i, a in enumerate(found)]
         if args.length_penalty:  # E6 baseline: correct traces lose up to alpha for length (tokens / budget-in-tokens)
             cap = args.budget / loops
             reward = [r * (1 - args.length_penalty * min(len(t["tokens"]) / cap, 1)) for r, t in zip(reward, traces)]
+        per_budget = torch.zeros(len(args.train_budgets or [0]), 3, device="cuda")  # reward, tokens, traces
+        for r, t, b in zip(reward, traces, budgets):
+            row_b = args.train_budgets.index(b) if args.train_budgets else 0
+            per_budget[row_b] += torch.tensor([r, len(t["tokens"]), 1.0], device="cuda")
         batch, stats = [], torch.zeros(10, device="cuda")
         for j in range(len(mine)):
             group = range(j * args.group, (j + 1) * args.group)
@@ -293,6 +306,7 @@ def train(args):
         if world > 1:
             dist.all_reduce(count)
             dist.all_reduce(stats)
+            dist.all_reduce(per_budget)
         batch.sort(key=lambda e: len(e[0]) + len(e[1]["tokens"]))
         packs, pack = [], []
         for e in batch:
@@ -335,6 +349,10 @@ def train(args):
                "gate bias": float(g.bias), "gate weight norm": float(g.weight.norm()), "grad": norm.item(),
                "sample s": round(sampled), "step s": round(time.time() - tick),
                "GB": round(torch.cuda.max_memory_allocated() / 1e9)}
+        if args.train_budgets:
+            pb = per_budget.tolist()
+            row["by budget"] = {str(b): {"reward": round(x[0] / max(x[2], 1), 4), "tokens": round(x[1] / max(x[2], 1))}
+                                for b, x in zip(args.train_budgets, pb)}
         say(json.dumps(row), flush=True)
         if log:
             print(json.dumps(row), file=log, flush=True)
@@ -358,6 +376,8 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--mode", choices=["softgate", "2"], default="softgate")
     parser.add_argument("--budget", type=int, default=4096, help="loops")
+    parser.add_argument("--train-budgets", type=int, nargs="+",
+                        help="R-11 mixed-budget training: budgets (loops) cycled over questions; overrides --budget")
     parser.add_argument("--quantile", type=float, default=0.2857, help="gate threshold q (greedy = the gate rule)")
     parser.add_argument("--tau", type=float, default=1.0, help="softness of the depth decisions, in logit units")
     parser.add_argument("--answer-depth", type=int, default=4)
@@ -380,6 +400,8 @@ def main():
                         help="alpha: a correct trace earns 1 - alpha * tokens / (budget / loops); wrong ones earn 0")
     parser.add_argument("--check-questions", type=int, default=8)
     args = parser.parse_args()
+    if args.train_budgets and (args.length_penalty or args.prompt_budget):
+        parser.error("--train-budgets cannot be combined with --length-penalty or --prompt-budget")
     {"check": check, "train": train}[args.stage](args)
 
 
