@@ -7,7 +7,7 @@
 #   ouro_unbounded_f1.sh [gate|rand ...]
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; O=$P/ouro/unbounded
 cd /home/rc-cao1/caomingyu/llm-merge-loop
-groups=${*:-gate rand}
+groups=${*:-gate}  # rand (F1-c) cancelled by the user 2026-12-30
 for g in $groups; do for spec in "competition 0 50 4" "competition 50 0 4" "broad 0 361 1" "broad 361 722 1" "broad 722 0 1"; do
   set -- $spec
   extra="--quantile 0.2857"; [ $g = rand ] && extra="--share 0.38 --deep 3"
