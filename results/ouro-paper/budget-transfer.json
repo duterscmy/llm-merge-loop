@@ -164,5 +164,88 @@
     "olympiad": 4.3
    }
   }
+ },
+ "2048": {
+  "original + gate": {
+   "aime-2024": 3.1,
+   "aime-2025": 3.3,
+   "amc-2023": 38.3,
+   "math-500": 62.1,
+   "olympiad": 30.6,
+   "5-benchmark mean": 27.5,
+   "tokens": 826,
+   "serial loops": 2001,
+   "loops per token": 2.423,
+   "finished %": 8.5
+  },
+  "fixed-2 RL (4096) + gate": {
+   "aime-2024": 4.4,
+   "aime-2025": 5.2,
+   "amc-2023": 46.1,
+   "math-500": 69.5,
+   "olympiad": 37.3,
+   "5-benchmark mean": 32.5,
+   "tokens": 818,
+   "serial loops": 1959,
+   "loops per token": 2.395,
+   "finished %": 14.1
+  },
+  "softgate (4096)": {
+   "aime-2024": 7.7,
+   "aime-2025": 5.2,
+   "amc-2023": 52.5,
+   "math-500": 70.6,
+   "olympiad": 40.1,
+   "5-benchmark mean": 35.2,
+   "tokens": 787,
+   "serial loops": 1879,
+   "loops per token": 2.389,
+   "finished %": 22.0
+  },
+  "softgate (4096) - original + gate": {
+   "diff": 7.7,
+   "ci": [
+    6.0,
+    9.6
+   ],
+   "significant": true,
+   "per benchmark": {
+    "aime-2024": 4.6,
+    "aime-2025": 1.9,
+    "amc-2023": 14.2,
+    "math-500": 8.5,
+    "olympiad": 9.6
+   }
+  },
+  "softgate (4096) - fixed-2 RL (4096) + gate": {
+   "diff": 2.7,
+   "ci": [
+    1.5,
+    4.1
+   ],
+   "significant": true,
+   "per benchmark": {
+    "aime-2024": 3.3,
+    "aime-2025": 0.0,
+    "amc-2023": 6.4,
+    "math-500": 1.1,
+    "olympiad": 2.8
+   }
+  },
+  "fixed-2 RL (4096) + gate - original + gate": {
+   "diff": 5.0,
+   "ci": [
+    3.7,
+    6.4
+   ],
+   "significant": true,
+   "per benchmark": {
+    "aime-2024": 1.2,
+    "aime-2025": 1.9,
+    "amc-2023": 7.8,
+    "math-500": 7.4,
+    "olympiad": 6.7
+   }
+  }
  }
 }
