@@ -1,0 +1,19 @@
+q,method,minus,diff,ci_lo,ci_hi,verdict
+0.0,softgate,original,1.9,0.4,3.5,significant
+0.0,softgate,fixed-2 RL,-1.1,-2.5,0.3,no significant difference
+0.0,fixed-2 RL,original,3.0,1.7,4.4,significant
+0.1,softgate,original,4.6,3.0,6.4,significant
+0.1,softgate,fixed-2 RL,-0.6,-1.7,0.5,no significant difference
+0.1,fixed-2 RL,original,5.2,3.7,6.9,significant
+0.2,softgate,original,7.3,5.2,9.5,significant
+0.2,softgate,fixed-2 RL,1.2,-0.2,2.6,no significant difference
+0.2,fixed-2 RL,original,6.1,4.3,7.9,significant
+0.2857,softgate,original,6.9,4.9,9.1,significant
+0.2857,softgate,fixed-2 RL,2.0,0.9,3.2,significant
+0.2857,fixed-2 RL,original,4.9,3.4,6.6,significant
+0.4,softgate,original,8.5,6.3,11.1,significant
+0.4,softgate,fixed-2 RL,3.1,1.9,4.5,significant
+0.4,fixed-2 RL,original,5.4,3.5,7.5,significant
+0.5,softgate,original,10.0,7.4,12.8,significant
+0.5,softgate,fixed-2 RL,4.7,3.1,6.4,significant
+0.5,fixed-2 RL,original,5.3,3.5,7.3,significant
