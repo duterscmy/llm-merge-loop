@@ -1,0 +1,43 @@
+budget,direction,group,questions,questions_per_benchmark,method,minus,acc_method,acc_minus,diff,ci_lo,ci_hi,verdict,tokens_method,tokens_minus,pct_finished_method,pct_finished_minus
+4096,"even picks, odd scores",1,741,aime-2024:29 aime-2025:27 amc-2023:25 math-500:213 olympiad:447,fixed-2 RL + gate,original + gate,40.0,36.3,3.7,1.2,6.3,significant,1613,1664,21.0,9.2
+4096,"even picks, odd scores",1,741,aime-2024:29 aime-2025:27 amc-2023:25 math-500:213 olympiad:447,softgate,original + gate,42.6,36.3,6.3,3.5,9.1,significant,1513,1664,29.4,9.2
+4096,"even picks, odd scores",1,741,aime-2024:29 aime-2025:27 amc-2023:25 math-500:213 olympiad:447,softgate,fixed-2 RL + gate,42.6,40.0,2.6,-0.2,5.4,no significant difference,1513,1613,29.4,21.0
+4096,"even picks, odd scores",2,13,aime-2024:1 aime-2025:3 amc-2023:9,fixed-2 RL + gate,original + gate,94.2,85.6,8.7,1.0,18.3,significant,1346,1587,81.7,44.2
+4096,"even picks, odd scores",2,13,aime-2024:1 aime-2025:3 amc-2023:9,softgate,original + gate,96.2,85.6,10.6,2.9,19.2,significant,1073,1587,93.3,44.2
+4096,"even picks, odd scores",2,13,aime-2024:1 aime-2025:3 amc-2023:9,softgate,fixed-2 RL + gate,96.2,94.2,1.9,-1.9,6.7,no significant difference,1073,1346,93.3,81.7
+4096,"even picks, odd scores",3,427,amc-2023:6 math-500:287 olympiad:134,fixed-2 RL + gate,original + gate,92.0,90.4,1.6,-0.5,3.7,no significant difference,840,1110,96.7,84.7
+4096,"even picks, odd scores",3,427,amc-2023:6 math-500:287 olympiad:134,softgate,original + gate,91.6,90.4,1.2,-0.9,3.3,no significant difference,634,1110,96.0,84.7
+4096,"even picks, odd scores",3,427,amc-2023:6 math-500:287 olympiad:134,softgate,fixed-2 RL + gate,91.6,92.0,-0.5,-2.1,1.2,no significant difference,634,840,96.0,96.7
+4096,"odd picks, even scores",1,738,aime-2024:28 aime-2025:29 amc-2023:24 math-500:215 olympiad:442,fixed-2 RL + gate,original + gate,40.2,35.0,5.2,2.5,7.8,significant,1608,1655,20.4,8.8
+4096,"odd picks, even scores",1,738,aime-2024:28 aime-2025:29 amc-2023:24 math-500:215 olympiad:442,softgate,original + gate,42.0,35.0,6.9,4.1,9.8,significant,1509,1655,30.1,8.8
+4096,"odd picks, even scores",1,738,aime-2024:28 aime-2025:29 amc-2023:24 math-500:215 olympiad:442,softgate,fixed-2 RL + gate,42.0,40.2,1.8,-1.0,4.6,no significant difference,1509,1608,30.1,20.4
+4096,"odd picks, even scores",2,12,aime-2024:2 aime-2025:1 amc-2023:9,fixed-2 RL + gate,original + gate,93.8,90.6,3.1,0.0,6.2,no significant difference,1332,1591,77.1,37.5
+4096,"odd picks, even scores",2,12,aime-2024:2 aime-2025:1 amc-2023:9,softgate,original + gate,96.9,90.6,6.2,2.1,10.4,significant,1080,1591,88.5,37.5
+4096,"odd picks, even scores",2,12,aime-2024:2 aime-2025:1 amc-2023:9,softgate,fixed-2 RL + gate,96.9,93.8,3.1,1.0,4.2,significant,1080,1332,88.5,77.1
+4096,"odd picks, even scores",3,431,amc-2023:7 math-500:285 olympiad:139,fixed-2 RL + gate,original + gate,90.3,90.0,0.2,-1.9,2.3,no significant difference,851,1098,95.1,84.1
+4096,"odd picks, even scores",3,431,amc-2023:7 math-500:285 olympiad:139,softgate,original + gate,91.2,90.0,1.2,-0.9,3.2,no significant difference,626,1098,96.5,84.1
+4096,"odd picks, even scores",3,431,amc-2023:7 math-500:285 olympiad:139,softgate,fixed-2 RL + gate,91.2,90.3,0.9,-1.2,3.0,no significant difference,626,851,96.5,95.1
+16384,"even picks, odd scores",1,344,aime-2024:14 aime-2025:14 amc-2023:5 math-500:71 olympiad:240,fixed-2 RL (4096) + gate,original + gate,26.8,28.6,-1.9,-5.7,2.1,no significant difference,5828,6373,38.9,16.9
+16384,"even picks, odd scores",1,344,aime-2024:14 aime-2025:14 amc-2023:5 math-500:71 olympiad:240,softgate (4096),original + gate,27.7,28.6,-1.0,-5.3,3.3,no significant difference,5501,6373,44.8,16.9
+16384,"even picks, odd scores",1,344,aime-2024:14 aime-2025:14 amc-2023:5 math-500:71 olympiad:240,"softgate (16k, warm step 100)",original + gate,29.8,28.6,1.2,-2.8,5.3,no significant difference,5585,6373,35.5,16.9
+16384,"even picks, odd scores",1,344,aime-2024:14 aime-2025:14 amc-2023:5 math-500:71 olympiad:240,softgate (4096),fixed-2 RL (4096) + gate,27.7,26.8,0.9,-3.4,5.0,no significant difference,5501,5828,44.8,38.9
+16384,"even picks, odd scores",2,37,aime-2024:12 aime-2025:10 amc-2023:15,fixed-2 RL (4096) + gate,original + gate,57.8,56.1,1.7,-4.4,7.4,no significant difference,5025,6028,63.2,43.2
+16384,"even picks, odd scores",2,37,aime-2024:12 aime-2025:10 amc-2023:15,softgate (4096),original + gate,49.3,56.1,-6.8,-14.2,0.0,no significant difference,4665,6028,62.5,43.2
+16384,"even picks, odd scores",2,37,aime-2024:12 aime-2025:10 amc-2023:15,"softgate (16k, warm step 100)",original + gate,55.7,56.1,-0.3,-6.4,5.4,no significant difference,4866,6028,58.4,43.2
+16384,"even picks, odd scores",2,37,aime-2024:12 aime-2025:10 amc-2023:15,softgate (4096),fixed-2 RL (4096) + gate,49.3,57.8,-8.4,-14.2,-2.7,significant,4665,5025,62.5,63.2
+16384,"even picks, odd scores",3,800,aime-2024:4 aime-2025:6 amc-2023:20 math-500:429 olympiad:341,fixed-2 RL (4096) + gate,original + gate,86.7,86.8,-0.1,-2.0,1.8,no significant difference,1761,2344,96.1,92.1
+16384,"even picks, odd scores",3,800,aime-2024:4 aime-2025:6 amc-2023:20 math-500:429 olympiad:341,softgate (4096),original + gate,85.3,86.8,-1.4,-3.3,0.4,no significant difference,1444,2344,95.6,92.1
+16384,"even picks, odd scores",3,800,aime-2024:4 aime-2025:6 amc-2023:20 math-500:429 olympiad:341,"softgate (16k, warm step 100)",original + gate,85.9,86.8,-0.9,-2.7,1.0,no significant difference,1538,2344,96.3,92.1
+16384,"even picks, odd scores",3,800,aime-2024:4 aime-2025:6 amc-2023:20 math-500:429 olympiad:341,softgate (4096),fixed-2 RL (4096) + gate,85.3,86.7,-1.4,-3.3,0.5,no significant difference,1444,1761,95.6,96.1
+16384,"odd picks, even scores",1,347,aime-2024:11 aime-2025:16 amc-2023:4 math-500:66 olympiad:250,fixed-2 RL (4096) + gate,original + gate,29.6,26.6,3.0,-1.4,7.4,no significant difference,5970,6345,33.5,18.2
+16384,"odd picks, even scores",1,347,aime-2024:11 aime-2025:16 amc-2023:4 math-500:66 olympiad:250,softgate (4096),original + gate,27.1,26.6,0.5,-4.0,5.1,no significant difference,5442,6345,45.5,18.2
+16384,"odd picks, even scores",1,347,aime-2024:11 aime-2025:16 amc-2023:4 math-500:66 olympiad:250,"softgate (16k, warm step 100)",original + gate,30.0,26.6,3.5,-0.7,7.6,no significant difference,5531,6345,35.5,18.2
+16384,"odd picks, even scores",1,347,aime-2024:11 aime-2025:16 amc-2023:4 math-500:66 olympiad:250,softgate (4096),fixed-2 RL (4096) + gate,27.1,29.6,-2.5,-6.8,2.0,no significant difference,5442,5970,45.5,33.5
+16384,"odd picks, even scores",2,43,aime-2024:16 aime-2025:9 amc-2023:18,fixed-2 RL (4096) + gate,original + gate,59.6,60.8,-1.2,-6.4,4.1,no significant difference,4985,5760,64.8,46.5
+16384,"odd picks, even scores",2,43,aime-2024:16 aime-2025:9 amc-2023:18,softgate (4096),original + gate,58.4,60.8,-2.3,-8.7,3.5,no significant difference,4642,5760,66.6,46.5
+16384,"odd picks, even scores",2,43,aime-2024:16 aime-2025:9 amc-2023:18,"softgate (16k, warm step 100)",original + gate,60.2,60.8,-0.6,-6.4,4.9,no significant difference,4641,5760,60.5,46.5
+16384,"odd picks, even scores",2,43,aime-2024:16 aime-2025:9 amc-2023:18,softgate (4096),fixed-2 RL (4096) + gate,58.4,59.6,-1.2,-7.3,4.7,no significant difference,4642,4985,66.6,64.8
+16384,"odd picks, even scores",3,791,aime-2024:3 aime-2025:5 amc-2023:18 math-500:434 olympiad:331,fixed-2 RL (4096) + gate,original + gate,85.7,85.6,0.1,-1.9,2.1,no significant difference,1706,2367,97.6,92.7
+16384,"odd picks, even scores",3,791,aime-2024:3 aime-2025:5 amc-2023:18 math-500:434 olympiad:331,softgate (4096),original + gate,82.7,85.6,-2.8,-5.1,-0.6,significant,1411,2367,96.0,92.7
+16384,"odd picks, even scores",3,791,aime-2024:3 aime-2025:5 amc-2023:18 math-500:434 olympiad:331,"softgate (16k, warm step 100)",original + gate,85.5,85.6,-0.0,-1.8,1.8,no significant difference,1479,2367,97.3,92.7
+16384,"odd picks, even scores",3,791,aime-2024:3 aime-2025:5 amc-2023:18 math-500:434 olympiad:331,softgate (4096),fixed-2 RL (4096) + gate,82.7,85.7,-3.0,-5.2,-0.9,significant,1411,1706,96.0,97.6
