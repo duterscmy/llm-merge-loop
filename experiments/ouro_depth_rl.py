@@ -9,6 +9,10 @@ Modes (--mode):
             "gate" rule of ouro_depth_controller.py (one more loop while cdf_k < q), so at step 0 the greedy policy is
             the 64.1% row of experiment 9. The whole model and the gate are trained.
   2         every token runs 2 loops: the same budget RL, learning only length (the baseline).
+  gate      ablation: depth from the original deterministic gate rule (one more loop while cdf_k < q), the gate frozen;
+            depth decisions carry no log-probability, only the trunk is trained.
+  rand      ablation: depth at random, independent of the gate: a third loop with probability --share, then a fourth
+            with probability --share4 (defaults match the softgate run's average depth); gate frozen, trunk trained.
 
 Budget B (--budget, loops): when the next token can no longer get 2 loops (3 for a third, 4 for a fourth) it is cut;
 the model then writes the boxed answer (--answer-depth loops, greedy, not counted), as in the evaluation. Reward 1
@@ -222,7 +226,7 @@ def train(args):
     weights = trunk + gate
     noise = Noise(sampler.lm_head.out_features, args.seed * 7_777_777)
     torch.manual_seed(args.seed * 1000 + rank)
-    loops = 4 if args.mode == "softgate" else 2
+    loops = 2 if args.mode == "2" else 4
 
     def save(step, last=False):
         """bf16 weights for evaluation; fp32 weights and the optimizer too (only the newest step keeps them), so that
@@ -270,7 +274,7 @@ def train(args):
             idx = [i for i, x in enumerate(budgets) if x == b]
             for i, t in zip(idx, generate(sampler, [prompts[i] for i in idx], [b] * len(idx), [keys[i] for i in idx],
                                           noise, args.mode, memory=args.memory * 1e9, quantile=args.quantile,
-                                          tau=args.tau)):
+                                          tau=args.tau, share=args.share, share4=args.share4)):
                 traces[i] = t
         sampled = time.time() - tick
         found = answers(sampler, prompts, traces, suffix, depth=args.answer_depth)
@@ -374,12 +378,14 @@ def main():
     parser.add_argument("--work", type=Path, help="unused, for the shared sbatch script")
     parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--mode", choices=["softgate", "2"], default="softgate")
+    parser.add_argument("--mode", choices=["softgate", "2", "gate", "rand"], default="softgate")
     parser.add_argument("--budget", type=int, default=4096, help="loops")
     parser.add_argument("--train-budgets", type=int, nargs="+",
                         help="R-11 mixed-budget training: budgets (loops) cycled over questions; overrides --budget")
     parser.add_argument("--quantile", type=float, default=0.2857, help="gate threshold q (greedy = the gate rule)")
     parser.add_argument("--tau", type=float, default=1.0, help="softness of the depth decisions, in logit units")
+    parser.add_argument("--share", type=float, default=0.41, help="mode rand: probability of a third loop")
+    parser.add_argument("--share4", type=float, default=0.055, help="mode rand: probability of a fourth after a third")
     parser.add_argument("--answer-depth", type=int, default=4)
     parser.add_argument("--plain-prompt", action="store_true", help="do not state the budget in the prompt")
     parser.add_argument("--prompt-budget", type=int, help="budget (loops) stated in the prompt; default --budget. "

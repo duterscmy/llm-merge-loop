@@ -137,7 +137,8 @@ def features(model, outs, spent, written, budget):
 
 
 def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=0.0, threshold=THRESHOLD,
-             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None, tau=1.0, max_tokens=None):
+             record=False, memory=72e9, deep=DEEP, quantile=0.5, probe=None, tau=1.0, max_tokens=None,
+             share4=None):
     """Reasoning traces in static batches. mode: "2", "3" (every token that many loops), "rule", "rand",
     "ctrl" (greedy decisions), "sample", or "softgate" / "softgate-greedy" (ouro_depth_rl.py: after loop k = 2, 3
     one more loop with probability sigmoid((logit(quantile) - logit(cdf_k)) / tau), cdf_k the cumulative exit
@@ -216,7 +217,8 @@ def generate(model, prompts, budgets, keys, noise, mode, controller=None, share=
                     probe.append(torch.stack([cdf[1], cdf[2], x[:, 0, 3].exp()], 1)[active].cpu())
             if mode == "rand":
                 go[:, 0] = torch.rand(rows, device="cuda") < share
-                go[:, 1] = deep == DEEP
+                # share4 (ouro_depth_rl.py mode rand): a fourth loop with this probability; default as before
+                go[:, 1] = (deep == DEEP) if share4 is None else (torch.rand(rows, device="cuda") < share4)
             elif mode in ("softgate", "softgate-greedy"):
                 logit = lambda c: torch.log(c.clamp(1e-6, 1 - 1e-6)) - torch.log1p(-c.clamp(1e-6, 1 - 1e-6))
                 q = torch.tensor(quantile, device="cuda")
