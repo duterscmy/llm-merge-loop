@@ -1,0 +1,4 @@
+model,depth,aime-2024,aime-2025,amc-2023,math-500,olympiad,mean_5,mean_reasoning_tokens,mean_serial_loops,loops_per_token,pct_finished_thinking
+original,exit gate q=0.2857,11.7,10.8,55.0,74.8,44.6,39.4,1555,3736,2.403,22.1
+softgate,exit gate q=0.2857,19.0,18.3,66.6,77.1,50.5,46.3,1379,3283,2.381,38.3
+softgate + original gate,exit gate q=0.2857,19.0,17.7,66.4,76.7,51.1,46.2,1366,3291,2.409,38.5
