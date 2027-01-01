@@ -2,24 +2,24 @@
 # R-8 training watcher (user 2027-01-01: submit 2.6B now at single budget 4096; if R-11 favours mixed budgets, continue
 # from these checkpoints with mixed training later). One watcher per run:
 #   bash scripts/slurm/ouro_26b_train.sh fixed2|softgate      (nohup, login node)
-# Training as ouro_26b_main.sh train (4 GPUs, 200 steps, saves every 25, q from $O/gate-q.txt, tau 0.25), in 12-hour
-# legs with one standby leg always queued (scripts/slurm/ouro_rl_standby.sbatch, job name ouro-26b-rl-NAME-sb).
+# Training as ouro_26b_main.sh train (4 GPUs, 200 steps, saves every 25, q from $O/gate-q.txt, tau 0.25), in 36-hour
+# legs (the gpu1 QOS maximum; user 2027-01-01), softgate first: the fixed-2 baseline runs at nice 5. Legs with one standby leg always queued (scripts/slurm/ouro_rl_standby.sbatch, job name ouro-26b-rl-NAME-sb).
 # Dev (256 x 4, gate, 4096) of every save from step 100 as soon as it exists; after training and dev, the best dev step
 # goes to $O/rl/NAME/best.txt; the watcher that finishes second submits the full test of both best steps (the original
 # model's test is submitted separately by ouro_26b_main.sh test-base).
-NAME=$1; MODE=$([ "$NAME" = fixed2 ] && echo 2 || echo softgate)
+NAME=$1; MODE=$([ "$NAME" = fixed2 ] && echo 2 || echo softgate); NICE=$([ "$NAME" = fixed2 ] && echo 5 || echo 0)
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; O=$P/ouro/26b; M=$P/models/Ouro-2.6B-Thinking; R=$O/rl/$NAME; D=$O/dev
 Q=$(cat $O/gate-q.txt); STEPS=200
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 mkdir -p $R $D
 TRAIN=(--mode $MODE --quantile $Q --tau 0.25 --questions results/ouro-dapo-26b/mixed-2048.json --budget 4096
-       --steps $STEPS --save-every 25 --questions-per-gpu 8 --group 8 --memory 75 --batch-tokens 20000 --minutes 690
+       --steps $STEPS --save-every 25 --questions-per-gpu 8 --group 8 --memory 75 --batch-tokens 20000 --minutes 2130
        --out $R)
 export OURO_ENV=hf OURO_MODEL=$M OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl
-submit() { sbatch --parsable -J ouro-26b-rl-$NAME --gres=gpu:4 -c 64 --mem=1125G -t 12:00:00 \
+submit() { sbatch --parsable --nice=$NICE -J ouro-26b-rl-$NAME --gres=gpu:4 -c 64 --mem=1125G -t 36:00:00 \
   scripts/slurm/zenith_ouro.sbatch train "${TRAIN[@]}" "$@"; }
-standby() { SB_PREFIX=ouro-26b-rl-$NAME SB_RUN=$R SB_STEPS=$STEPS sbatch --parsable -J ouro-26b-rl-$NAME-sb "$@" \
-  --gres=gpu:4 -c 64 --mem=1125G -t 12:00:00 scripts/slurm/ouro_rl_standby.sbatch "${TRAIN[@]}"; }
+standby() { SB_PREFIX=ouro-26b-rl-$NAME SB_RUN=$R SB_STEPS=$STEPS sbatch --parsable --nice=$NICE -J ouro-26b-rl-$NAME-sb "$@" \
+  --gres=gpu:4 -c 64 --mem=1125G -t 36:00:00 scripts/slurm/ouro_rl_standby.sbatch "${TRAIN[@]}"; }
 dev() {
   for s in 100 125 150 175 200; do
     [ -f $R/step-$s/model.safetensors ] || continue
