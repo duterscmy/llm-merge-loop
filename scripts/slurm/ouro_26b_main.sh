@@ -63,6 +63,24 @@ dev)
       -J ouro-26b-dev-$name-$s -t 05:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile $Q --budgets 4096 \
       --answer-depth 4 --questions results/ouro-dapo/dev.json --samples 4 --memory 230 --out $O/dev/$name-step-$s/gate
   done; done ;;
+test-base)  # original model + gate (no training needed)
+  need_q
+  for spec in "competition 0 50 16" "competition 50 0 16" "broad 0 541 2" "broad 541 0 2"; do set -- $spec
+    OURO_ENV=hf OURO_MODEL=$M OURO_GPUS=1 OURO_MODULE=experiments.ouro_depth_controller sbatch --parsable \
+      -J ouro-26b-test-base-$1-$2 -t 10:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile $Q \
+      --budgets 4096 --answer-depth 4 --questions results/ouro-controller/data/$1.json --part $2 $3 --samples $4 \
+      --memory 230 --out $O/test/base/$1/gate
+  done ;;
+test-trained)  # best dev steps written by ouro_26b_train.sh to $O/rl/NAME/best.txt
+  need_q
+  for name in fixed2 softgate; do s=$(head -1 $O/rl/$name/best.txt); path=$O/rl/$name/step-$s
+    for spec in "competition 0 50 16" "competition 50 0 16" "broad 0 541 2" "broad 541 0 2"; do set -- $spec
+      OURO_ENV=hf OURO_MODEL=$path OURO_GPUS=1 OURO_MODULE=experiments.ouro_depth_controller sbatch --parsable \
+        -J ouro-26b-test-$name-$s-$1-$2 -t 10:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile $Q \
+        --budgets 4096 --answer-depth 4 --questions results/ouro-controller/data/$1.json --part $2 $3 --samples $4 \
+        --memory 230 --out $O/test/$name-$s/$1/gate
+    done
+  done ;;
 test)
   need_q
   best() { python3 - "$O/dev" "$1" <<'PY'
