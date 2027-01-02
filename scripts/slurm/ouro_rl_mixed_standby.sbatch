@@ -10,7 +10,7 @@
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-mixed/softgate
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 other=$(squeue -h -u $USER -t R,CG -o "%i %j" | awk -v me=$SLURM_JOB_ID '$1 != me && $2 ~ /^ouro-rl-mixed/' | head -1)
-if [ -n "$other" ] || [ -f $R/step-200/model.safetensors ]; then
+if [ -n "$other" ] || [ -f $R/step-${MIX_STEPS:-200}/model.safetensors ]; then
   echo "standby $SLURM_JOB_ID: training job running ($other) or finished; exiting"; exit 0
 fi
 latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)

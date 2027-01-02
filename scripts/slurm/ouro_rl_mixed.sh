@@ -10,9 +10,11 @@
 # then the test once training and dev are done. Restart-safe (adopts queued jobs; dev submissions are marked).
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-mixed/softgate; D=$P/ouro/rl-mixed/dev; T=$P/ouro/rl-mixed/test
 BUDGETS="2048 4096 8192"
+STEPS=${MIX_STEPS:-200}  # 01-02: user extended to 300 (MIX_STEPS=300); dev every 25 steps from 100; test skips a step already tested
+export MIX_STEPS=$STEPS
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 mkdir -p $R $D $T
-TRAIN=(--mode softgate --tau 0.25 --questions results/ouro-dapo/mixed-2048.json --train-budgets $BUDGETS --steps 200
+TRAIN=(--mode softgate --tau 0.25 --questions results/ouro-dapo/mixed-2048.json --train-budgets $BUDGETS --steps $STEPS
        --save-every 25 --questions-per-gpu 8 --group 8 --memory 150 --minutes 690 --out $R)
 submit() {
   OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable -J ouro-rl-mixed \
@@ -24,7 +26,7 @@ standby() {  # a queued copy that resumes from the newest save if it starts afte
 }
 devids=()
 dev() {  # dev eval (256 x 4, gate) of every save from step 100 on at all budgets, as soon as its weights exist
-  for s in 100 125 150 175 200; do for b in $BUDGETS; do
+  for s in $(seq 100 25 $STEPS); do for b in $BUDGETS; do
     [ -f $R/step-$s/model.safetensors ] || continue
     [ -e $D/step-$s/b$b/submitted ] && continue
     [ -n "$(ls $D/step-$s/b$b/gate/eval-*.jsonl 2>/dev/null)" ] && continue
@@ -42,13 +44,13 @@ queued() { squeue -h -j "$1" 2>/dev/null | grep -q .; }
 job=$(squeue -h -u $USER -n ouro-rl-mixed -o %i | head -1)
 sb=$(squeue -h -u $USER -n ouro-rl-mixed-sb -o %i | head -1)
 latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)
-if [ -z "$job" ] && [ ! -f $R/step-200/model.safetensors ]; then
+if [ -z "$job" ] && [ ! -f $R/step-$STEPS/model.safetensors ]; then
   if [ -n "$latest" ] && [ -f $R/step-$latest/optimizer.pt ]; then job=$(submit --start $R/step-$latest --first-step $latest)
   else job=$(submit); fi
   echo "$(date '+%F %T') training $job (from ${latest:-scratch})"
 else echo "$(date '+%F %T') adopted training $job, standby ${sb:-none}"; fi
 tries=0
-while [ ! -f $R/step-200/model.safetensors ]; do
+while [ ! -f $R/step-$STEPS/model.safetensors ]; do
   sleep 120
   dev
   # keep one standby queued while the current leg runs (rate-limited: a standby that started too early exited)
@@ -56,7 +58,7 @@ while [ ! -f $R/step-200/model.safetensors ]; do
     sb=$(standby --begin=now+10minutes); echo "$(date '+%F %T') standby $sb queued"
   fi
   queued "$job" && continue
-  [ -f $R/step-200/model.safetensors ] && break
+  [ -f $R/step-$STEPS/model.safetensors ] && break
   # the leg ended: a standby that is running took over; one still pending becomes the next leg's queue slot
   if [ -n "$sb" ] && queued "$sb"; then
     sleep 60
@@ -90,6 +92,7 @@ print(max(acc, key=acc.get)); print(acc, file=sys.stderr)
 PY
 )
 echo "$(date '+%F %T') best dev step $best"
+[ -d $T/step-$best ] && { echo "$(date '+%F %T') step $best already tested"; exit 0; }
 for b in $BUDGETS; do for spec in "competition 16" "broad 2"; do set -- $spec
   OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$best sbatch --parsable \
     -J ouro-test-mixed-$best-b$b-$1 -t 08:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile 0.2857 \
