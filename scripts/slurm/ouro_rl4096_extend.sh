@@ -1,6 +1,7 @@
 #!/bin/bash
 # Extend a finished 4096 RL run from step 200 to at most 300 (user 2027-01-02: dev accuracy of the length-penalty run
-# was still rising at step 200; softgate extended too, for the same treatment). NAME = lenpen | softgate | fixed2.
+# was still rising at step 200; softgate extended too, for the same treatment). NAME = lenpen | softgate | fixed2 | abl-gate | abl-rand.
+# Uniform rule (user 2027-01-02): every 4096 RL run trains at least 200 and at most 300 steps, early stop checked after 200.
 # Same recipe as the original run; LR is constant after warm-up and the optimizer state is saved, so this equals one
 # longer run. Dev (256 x 4, budget 4096, same eval depth as the run's original dev) at every save 225-300.
 # Early stop: once the two newest dev results both fail to beat the best earlier dev accuracy (patience 50 steps),
@@ -8,19 +9,20 @@
 # already tested. Nice 5 so R-11 goes first. Run on the login node with nohup: bash ... NAME; restart-safe.
 NAME=$1
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-4096/$NAME; D=$P/ouro/rl-4096/dev; T=$P/ouro/rl-4096/test
-STEPS=300
+STEPS=300; TESTG="gate 2"; NICE=5
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 case $NAME in
   lenpen) RECIPE=(--mode 2 --length-penalty 0.2); DEVG=gate ;;
   softgate) RECIPE=(--mode softgate --quantile 0.2857 --tau 0.25); DEVG=gate ;;
   fixed2) RECIPE=(--mode 2); DEVG=2 ;;
-  *) echo "usage: $0 lenpen|softgate|fixed2"; exit 1 ;;
+  abl-gate|abl-rand) RECIPE=(--mode ${NAME#abl-} --quantile 0.2857); DEVG=gate; TESTG=gate; NICE=10 ;;
+  *) echo "usage: $0 lenpen|softgate|fixed2|abl-gate|abl-rand"; exit 1 ;;
 esac
 TRAIN=("${RECIPE[@]}" --questions results/ouro-dapo/mixed-2048.json --budget 4096 --steps $STEPS
        --save-every 25 --questions-per-gpu 8 --group 8 --memory 150 --minutes 690 --out $R)
 submit() {
   latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)
-  OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable -J ouro-rl-$NAME --nice=5 \
+  OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable -J ouro-rl-$NAME --nice=$NICE \
     --gres=gpu:4 -c 64 --mem=1125G -t 12:00:00 scripts/slurm/zenith_ouro.sbatch train "${TRAIN[@]}" \
     --start $R/step-$latest --first-step $latest
 }
@@ -54,7 +56,7 @@ else:  # early stop: the two newest evaluated steps after 200 both fail to beat 
     print("stop" if stop else "go")
 PY
 }
-job=$(squeue -h -u $USER -n ouro-rl-$NAME -o %i | head -1)
+job=$(until out=$(squeue -h -u $USER -n ouro-rl-$NAME -o %i); do sleep 30; done; echo "$out" | head -1)  # retry: slurm is slow
 if [ -z "$job" ] && [ ! -f $R/step-$STEPS/model.safetensors ] && [ ! -e $R/early-stopped ]; then
   job=$(submit); echo "$(date '+%F %T') training $job (from step 200)"
 else echo "$(date '+%F %T') adopted training ${job:-none}"; fi
@@ -80,7 +82,7 @@ done
 best=$(devacc best)
 echo "$(date '+%F %T') best dev step $best"
 [ -d $T/$NAME-$best ] && { echo "$(date '+%F %T') step $best already tested"; exit 0; }
-for g in gate 2; do for spec in "competition 16" "broad 2"; do set -- $spec
+for g in $TESTG; do for spec in "competition 16" "broad 2"; do set -- $spec
   OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$best sbatch --parsable \
     -J ouro-test-$NAME-$best-$1-$g -t 06:00:00 scripts/slurm/zenith_ouro.sbatch eval --group $g --quantile 0.2857 \
     --budgets 4096 --answer-depth 4 --questions results/ouro-controller/data/$1.json --samples $2 --memory 230 \

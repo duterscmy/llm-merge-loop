@@ -4,7 +4,9 @@
 #   gate: the original deterministic gate rule (q 0.2857), gate frozen, no decision log-probabilities
 #   rand: random depth independent of the gate (third loop p 0.41, fourth p 0.055 after a third: the softgate run's
 #         average depth), gate frozen
-# Dev (256 x 4, gate q 0.2857) at steps 100-200, best dev step -> full test with the gate. Jobs at nice 10 (behind R-11).
+# Dev (256 x 4, gate q 0.2857) at steps 100-200; then (uniform rule, user 2027-01-02: at least 200, at most 300 steps,
+# early stop after 200) hands over to ouro_rl4096_extend.sh abl-MODE, which continues to 300 with dev early stopping and
+# tests the best dev step over 100-300 with the gate. Jobs at nice 10 (behind R-11). Restart-safe (adopts queued jobs).
 # Run on the login node with nohup:  bash scripts/slurm/ouro_rl4096_ablation.sh gate|rand
 MODE=$1; NAME=abl-$MODE
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-4096/$NAME; D=$P/ouro/rl-4096/dev; T=$P/ouro/rl-4096/test
@@ -15,8 +17,14 @@ submit() {
   OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable --nice=10 -J ouro-rl-$NAME \
     --gres=gpu:4 -c 64 --mem=1125G -t 12:00:00 scripts/slurm/zenith_ouro.sbatch train "${TRAIN[@]}" "$@"
 }
-job=$(submit)
-echo "$(date '+%F %T') training $job"
+job=$(until out=$(squeue -h -u $USER -n ouro-rl-$NAME -o %i); do sleep 30; done; echo "$out" | head -1)  # retry: slurm is slow
+if [ -n "$job" ]; then echo "$(date '+%F %T') adopted training $job"
+elif [ ! -f $R/step-200/model.safetensors ]; then
+  latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)
+  if [ -n "$latest" ] && [ -f $R/step-$latest/optimizer.pt ]; then job=$(submit --start $R/step-$latest --first-step $latest)
+  else job=$(submit); fi
+  echo "$(date '+%F %T') training $job (from ${latest:-scratch})"
+fi
 tries=0
 while true; do  # resubmit from the newest save if the job ends early
   sleep 300
@@ -34,28 +42,12 @@ while true; do  # resubmit from the newest save if the job ends early
 done
 ids=()
 for s in 100 125 150 175 200; do
-  ids+=($(OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$s sbatch --parsable \
+  [ -e $D/$NAME-step-$s/submitted ] && continue
+  mkdir -p $D/$NAME-step-$s
+  id=$(OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$s sbatch --parsable \
     --nice=10 -J ouro-dev-$NAME-$s -t 03:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile 0.2857 \
     --budgets 4096 --answer-depth 4 --questions results/ouro-dapo/dev.json --samples 4 --memory 230 \
-    --out $D/$NAME-step-$s/gate))
+    --out $D/$NAME-step-$s/gate) && echo $id > $D/$NAME-step-$s/submitted && ids+=($id)
 done
-echo "$(date '+%F %T') dev ${ids[*]}"
-while squeue -h -j $(IFS=,; echo "${ids[*]}") 2>/dev/null | grep -q .; do sleep 300; done
-best=$(python3 - "$D" "$NAME" <<'PY'
-import json, sys, glob
-acc = {}
-for s in (100, 125, 150, 175, 200):
-    rows = [json.loads(l) for f in glob.glob(f"{sys.argv[1]}/{sys.argv[2]}-step-{s}/gate/eval-*.jsonl") for l in open(f)]
-    if rows:
-        acc[s] = sum(r["correct"] for r in rows) / len(rows)
-print(max(acc, key=acc.get)); print(acc, file=sys.stderr)
-PY
-)
-echo "$(date '+%F %T') best dev step $best"
-for spec in "competition 16" "broad 2"; do set -- $spec
-  OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$best sbatch --parsable \
-    --nice=10 -J ouro-test-$NAME-$best-$1 -t 06:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile 0.2857 \
-    --budgets 4096 --answer-depth 4 --questions results/ouro-controller/data/$1.json --samples $2 --memory 230 \
-    --out $T/$NAME-$best/$1/gate
-done
-echo "$(date '+%F %T') test submitted"
+echo "$(date '+%F %T') dev ${ids[*]}; continuing to at most 300 steps"
+exec bash scripts/slurm/ouro_rl4096_extend.sh $NAME

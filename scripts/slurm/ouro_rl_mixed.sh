@@ -10,7 +10,8 @@
 # then the test once training and dev are done. Restart-safe (adopts queued jobs; dev submissions are marked).
 P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-mixed/softgate; D=$P/ouro/rl-mixed/dev; T=$P/ouro/rl-mixed/test
 BUDGETS="2048 4096 8192"
-STEPS=${MIX_STEPS:-200}  # 01-02: user extended to 300 (MIX_STEPS=300); dev every 25 steps from 100; test skips a step already tested
+STEPS=${MIX_STEPS:-200}  # 01-02: user extended to 300 (MIX_STEPS=300); dev every 25 steps from 100; uniform rule: early stop after 200 once
+# the two newest mean-dev results both fail to beat the earlier best; best over 100-STEPS; test skips a tested step
 export MIX_STEPS=$STEPS
 cd /home/rc-cao1/caomingyu/llm-merge-loop
 mkdir -p $R $D $T
@@ -38,21 +39,46 @@ dev() {  # dev eval (256 x 4, gate) of every save from step 100 on at all budget
     echo "$(date '+%F %T') dev step $s budget $b: $id"
   done; done
 }
+devacc() {  # mean dev accuracy over the budgets per step; "best" prints the best step, "stop" the early-stop verdict
+  python3 - "$D" "$1" $BUDGETS <<'PY'
+import json, sys, glob
+d, mode, budgets = sys.argv[1], sys.argv[2], sys.argv[3:]
+acc = {}
+for s in range(100, 301, 25):
+    per = []
+    for b in budgets:
+        rows = [json.loads(l) for f in glob.glob(f"{d}/step-{s}/b{b}/gate/eval-*.jsonl") for l in open(f)]
+        if len(rows) == 1024:
+            per.append(sum(r["correct"] for r in rows) / len(rows))
+    if len(per) == len(budgets):
+        acc[s] = sum(per) / len(per)
+if mode == "best":
+    print(max(acc, key=acc.get)); print(acc, file=sys.stderr)
+else:  # uniform rule: early stop once the two newest steps after 200 both fail to beat the best before them
+    st = sorted(acc); late = [x for x in st if x > 200]
+    stop = len(late) >= 2 and max(acc[late[-1]], acc[late[-2]]) <= max(acc[x] for x in st if x < late[-2])
+    print("stop" if stop else "go")
+PY
+}
 running() { squeue -h -j "$1" -o %T 2>/dev/null | grep -qE "RUNNING|COMPLETING"; }
 queued() { squeue -h -j "$1" 2>/dev/null | grep -q .; }
 # Restart-safe: adopt a training job that is already queued or running
-job=$(squeue -h -u $USER -n ouro-rl-mixed -o %i | head -1)
-sb=$(squeue -h -u $USER -n ouro-rl-mixed-sb -o %i | head -1)
+job=$(until out=$(squeue -h -u $USER -n ouro-rl-mixed -o %i); do sleep 30; done; echo "$out" | head -1)  # retry: slurm is slow
+sb=$(until out=$(squeue -h -u $USER -n ouro-rl-mixed-sb -o %i); do sleep 30; done; echo "$out" | head -1)
 latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)
-if [ -z "$job" ] && [ ! -f $R/step-$STEPS/model.safetensors ]; then
+if [ -z "$job" ] && [ ! -f $R/step-$STEPS/model.safetensors ] && [ ! -e $R/early-stopped ]; then
   if [ -n "$latest" ] && [ -f $R/step-$latest/optimizer.pt ]; then job=$(submit --start $R/step-$latest --first-step $latest)
   else job=$(submit); fi
   echo "$(date '+%F %T') training $job (from ${latest:-scratch})"
 else echo "$(date '+%F %T') adopted training $job, standby ${sb:-none}"; fi
 tries=0
-while [ ! -f $R/step-$STEPS/model.safetensors ]; do
+while [ ! -f $R/step-$STEPS/model.safetensors ] && [ ! -e $R/early-stopped ]; do
   sleep 120
   dev
+  if [ "$(devacc stop)" = stop ]; then
+    scancel $job $sb 2>/dev/null; sb=; touch $R/early-stopped
+    echo "$(date '+%F %T') early stop (two newest dev means below the earlier best); training $job cancelled"; break
+  fi
   # keep one standby queued while the current leg runs (rate-limited: a standby that started too early exited)
   if running "$job" && { [ -z "$sb" ] || ! queued "$sb"; }; then
     sb=$(standby --begin=now+10minutes); echo "$(date '+%F %T') standby $sb queued"
@@ -76,21 +102,7 @@ dev
 ids=($(cat $D/step-*/b*/submitted 2>/dev/null))
 echo "$(date '+%F %T') training done; waiting for dev ${ids[*]}"
 [ ${#ids[@]} -gt 0 ] && while squeue -h -j $(IFS=,; echo "${ids[*]}") 2>/dev/null | grep -q .; do sleep 300; done
-best=$(python3 - "$D" $BUDGETS <<'PY'
-import json, sys, glob
-d, budgets = sys.argv[1], sys.argv[2:]
-acc = {}
-for s in (100, 125, 150, 175, 200):
-    per = []
-    for b in budgets:
-        rows = [json.loads(l) for f in glob.glob(f"{d}/step-{s}/b{b}/gate/eval-*.jsonl") for l in open(f)]
-        if rows:
-            per.append(sum(r["correct"] for r in rows) / len(rows))
-    if len(per) == len(budgets):
-        acc[s] = sum(per) / len(per)
-print(max(acc, key=acc.get)); print(acc, file=sys.stderr)
-PY
-)
+best=$(devacc best)
 echo "$(date '+%F %T') best dev step $best"
 [ -d $T/step-$best ] && { echo "$(date '+%F %T') step $best already tested"; exit 0; }
 for b in $BUDGETS; do for spec in "competition 16" "broad 2"; do set -- $spec
