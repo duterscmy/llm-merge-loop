@@ -5,3 +5,5 @@ step,eval_budget,mixed_acc,mixed_tokens,single4096_acc,single4096_tokens,diff,ci
 125,2048,24.2,790,28.3,829,-4.1,-6.5,-1.9,significant
 125,4096,39.6,1530,45.7,1565,-6.1,-8.9,-3.2,significant
 125,8192,53.5,2738,54.1,2683,-0.6,-3.5,2.3,no significant difference
+150,2048,26.1,798,31.4,836,-5.4,-8.0,-2.7,significant
+150,4096,41.3,1529,46.3,1561,-5.0,-7.8,-2.2,significant
