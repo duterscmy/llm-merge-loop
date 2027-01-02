@@ -1,40 +1,48 @@
 #!/bin/bash
-# R-5 extension (user 2027-01-02): the length-penalty RL's dev accuracy was still rising at step 200 (41.8 / 43.6 /
-# 45.2 / 45.0 / 46.0 at steps 100-200), so continue it from step 200 to at most 300 (same recipe; LR is constant after
-# warm-up and the optimizer state is saved, so this equals one longer run). Dev (256 x 4, gate q 0.2857) at every save
-# 225-300. Early stop: once the two newest dev results both fail to beat the best earlier dev accuracy (patience 50
-# steps), cancel training. Best dev step over 100-300 -> full test with and without the gate (as R-5), unless it is
-# step 200 (already tested). Nice 5 so R-11 goes first. Run on the login node with nohup; restart-safe.
-P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-4096/lenpen; D=$P/ouro/rl-4096/dev; T=$P/ouro/rl-4096/test
+# Extend a finished 4096 RL run from step 200 to at most 300 (user 2027-01-02: dev accuracy of the length-penalty run
+# was still rising at step 200; softgate extended too, for the same treatment). NAME = lenpen | softgate | fixed2.
+# Same recipe as the original run; LR is constant after warm-up and the optimizer state is saved, so this equals one
+# longer run. Dev (256 x 4, budget 4096, same eval depth as the run's original dev) at every save 225-300.
+# Early stop: once the two newest dev results both fail to beat the best earlier dev accuracy (patience 50 steps),
+# cancel training. Best dev step over 100-300 -> full test with the gate and at fixed 2 (as R-5), unless that step was
+# already tested. Nice 5 so R-11 goes first. Run on the login node with nohup: bash ... NAME; restart-safe.
+NAME=$1
+P=/rds/project/rds-ANp1r5rmWwQ/rc-cao1; R=$P/ouro/rl-4096/$NAME; D=$P/ouro/rl-4096/dev; T=$P/ouro/rl-4096/test
 STEPS=300
 cd /home/rc-cao1/caomingyu/llm-merge-loop
-TRAIN=(--mode 2 --questions results/ouro-dapo/mixed-2048.json --budget 4096 --length-penalty 0.2 --steps $STEPS
+case $NAME in
+  lenpen) RECIPE=(--mode 2 --length-penalty 0.2); DEVG=gate ;;
+  softgate) RECIPE=(--mode softgate --quantile 0.2857 --tau 0.25); DEVG=gate ;;
+  fixed2) RECIPE=(--mode 2); DEVG=2 ;;
+  *) echo "usage: $0 lenpen|softgate|fixed2"; exit 1 ;;
+esac
+TRAIN=("${RECIPE[@]}" --questions results/ouro-dapo/mixed-2048.json --budget 4096 --steps $STEPS
        --save-every 25 --questions-per-gpu 8 --group 8 --memory 150 --minutes 690 --out $R)
 submit() {
   latest=$(ls -d $R/step-* 2>/dev/null | sed 's/.*step-//' | sort -n | tail -1)
-  OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable -J ouro-rl-lenpen --nice=5 \
+  OURO_ENV=hf OURO_GPUS=4 OURO_MODULE=experiments.ouro_depth_rl sbatch --parsable -J ouro-rl-$NAME --nice=5 \
     --gres=gpu:4 -c 64 --mem=1125G -t 12:00:00 scripts/slurm/zenith_ouro.sbatch train "${TRAIN[@]}" \
     --start $R/step-$latest --first-step $latest
 }
 dev() {
   for s in $(seq 225 25 $STEPS); do
     [ -f $R/step-$s/model.safetensors ] || continue
-    [ -e $D/lenpen-step-$s/submitted ] && continue
-    mkdir -p $D/lenpen-step-$s
+    [ -e $D/$NAME-step-$s/submitted ] && continue
+    mkdir -p $D/$NAME-step-$s
     id=$(OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$s sbatch --parsable \
-      -J ouro-dev-lenpen-$s -t 03:00:00 scripts/slurm/zenith_ouro.sbatch eval --group gate --quantile 0.2857 \
+      -J ouro-dev-$NAME-$s -t 03:00:00 scripts/slurm/zenith_ouro.sbatch eval --group $DEVG --quantile 0.2857 \
       --budgets 4096 --answer-depth 4 --questions results/ouro-dapo/dev.json --samples 4 --memory 230 \
-      --out $D/lenpen-step-$s/gate) && echo $id > $D/lenpen-step-$s/submitted
+      --out $D/$NAME-step-$s/$DEVG) && echo $id > $D/$NAME-step-$s/submitted
     echo "$(date '+%F %T') dev step $s: $id"
   done
 }
 devacc() {  # "step acc" for every finished dev (1,024 rows), steps in order; mode "best" prints the best step
-  python3 - "$D" "$1" <<'PY'
+  python3 - "$D" "$1" "$NAME" "$DEVG" <<'PY'
 import json, sys, glob
-d, mode = sys.argv[1], sys.argv[2]
+d, mode, name, g = sys.argv[1:5]
 acc = {}
 for s in range(100, 301, 25):
-    rows = [json.loads(l) for f in glob.glob(f"{d}/lenpen-step-{s}/gate/eval-*.jsonl") for l in open(f)]
+    rows = [json.loads(l) for f in glob.glob(f"{d}/{name}-step-{s}/{g}/eval-*.jsonl") for l in open(f)]
     if len(rows) == 1024:
         acc[s] = sum(r["correct"] for r in rows) / len(rows)
 if mode == "best":
@@ -46,7 +54,7 @@ else:  # early stop: the two newest evaluated steps after 200 both fail to beat 
     print("stop" if stop else "go")
 PY
 }
-job=$(squeue -h -u $USER -n ouro-rl-lenpen -o %i | head -1)
+job=$(squeue -h -u $USER -n ouro-rl-$NAME -o %i | head -1)
 if [ -z "$job" ] && [ ! -f $R/step-$STEPS/model.safetensors ] && [ ! -e $R/early-stopped ]; then
   job=$(submit); echo "$(date '+%F %T') training $job (from step 200)"
 else echo "$(date '+%F %T') adopted training ${job:-none}"; fi
@@ -64,18 +72,18 @@ while [ ! -f $R/step-$STEPS/model.safetensors ] && [ ! -e $R/early-stopped ]; do
   tries=$((tries + 1)); job=$(submit); echo "$(date '+%F %T') resubmitted from the newest save as $job"
 done
 dev
-ids=($(cat $D/lenpen-step-*/submitted 2>/dev/null))
+ids=($(cat $D/$NAME-step-*/submitted 2>/dev/null))
 echo "$(date '+%F %T') training done; waiting for dev ${ids[*]}"
 while [ ${#ids[@]} -gt 0 ] && squeue -h -j $(IFS=,; echo "${ids[*]}") 2>/dev/null | grep -q .; do
   sleep 300
 done
 best=$(devacc best)
 echo "$(date '+%F %T') best dev step $best"
-[ -d $T/lenpen-$best ] && { echo "$(date '+%F %T') step $best already tested"; exit 0; }
+[ -d $T/$NAME-$best ] && { echo "$(date '+%F %T') step $best already tested"; exit 0; }
 for g in gate 2; do for spec in "competition 16" "broad 2"; do set -- $spec
   OURO_GPUS=1 OURO_ENV=hf OURO_MODULE=experiments.ouro_depth_controller OURO_MODEL=$R/step-$best sbatch --parsable \
-    -J ouro-test-lenpen-$best-$1-$g -t 06:00:00 scripts/slurm/zenith_ouro.sbatch eval --group $g --quantile 0.2857 \
+    -J ouro-test-$NAME-$best-$1-$g -t 06:00:00 scripts/slurm/zenith_ouro.sbatch eval --group $g --quantile 0.2857 \
     --budgets 4096 --answer-depth 4 --questions results/ouro-controller/data/$1.json --samples $2 --memory 230 \
-    --out $T/lenpen-$best/$1/$g
+    --out $T/$NAME-$best/$1/$g
 done; done
 echo "$(date '+%F %T') test submitted"
